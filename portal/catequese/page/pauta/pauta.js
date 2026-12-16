@@ -227,16 +227,14 @@ function createPreAvaliacoesApp() {
             { fieldname: 'modelo', fieldtype: 'Select', label: __('Modelo'), reqd: 1, default: 'Vitrine',
               options: [{ value: 'Vitrine', label: __('Para afixar na vitrine (público)') },
                         { value: 'Trabalho', label: __('Lista de trabalho (coordenação)') }] },
-            { fieldname: 'renovacao', fieldtype: 'Check', label: __('Mostrar a renovação'), default: 0 },
-            { fieldname: 'desistentes', fieldtype: 'Check', label: __('Mostrar os desistentes'), default: 0,
-              depends_on: "eval:doc.modelo=='Vitrine'",
-              description: __('Desmarcado: os desistentes não aparecem na folha pública.') },
+            { fieldname: 'timbre', fieldtype: 'Check', label: __('Mostrar o papel timbrado'), default: 1 },
+            { fieldname: 'renovacao', fieldtype: 'Check', label: __('Mostrar a renovação'), default: 1 },
+            { fieldname: 'desistentes', fieldtype: 'Check', label: __('Mostrar os desistentes'), default: 1,
+              depends_on: "eval:doc.modelo=='Vitrine'" },
             { fieldname: 'encarregado', fieldtype: 'Check', label: __('Mostrar encarregado e contacto'), default: 0,
               depends_on: "eval:doc.modelo=='Trabalho'" },
             { fieldname: 'so_falta', fieldtype: 'Check', label: __('Só os catecúmenos sem resultado'), default: 0,
               depends_on: "eval:doc.modelo=='Trabalho'" },
-            { fieldname: 'info', fieldtype: 'HTML', options: `<p class="text-muted small">${
-              __('Uma página A4 por turma ({0} turma(s) da lista actual: use a procura, a fase e "só por completar" para escolher). A letra ajusta-se e as turmas grandes passam a duas colunas para caberem numa página. A folha da vitrine não mostra contactos.', [turmasVis.value.length])}</p>` },
           ],
           primary_action_label: __('Imprimir'),
           primary_action(v) { dlg.hide(); abrirFolhas(v); },
@@ -263,15 +261,14 @@ function createPreAvaliacoesApp() {
         const vitrine = o.modelo === 'Vitrine';
         const larga = !vitrine && o.encarregado;
         const ano = String(d.value.ano);
-        const cabecalho = (await timbre())
-          || `<div class="timbre-texto">${e('PNSA Assunção')}</div>`;
+        const cabecalho = !o.timbre ? ''
+          : (await timbre()) || `<div class="timbre-texto">${e('PNSA Assunção')}</div>`;
 
         const cols = [['n', 'Nº'], ['nome', 'Catecúmeno'], ['res', 'Resultado']]
           .concat(o.renovacao ? [['renov', 'Renov.']] : [], larga ? [['enc', 'Encarregado'], ['tel', 'Contacto']] : []);
         const renov = (v) => (v === 'Sim' ? '<span class="sim">✓</span>' : v === 'Isento' ? '<span class="isento">isento</span>' : '<span class="nao">–</span>');
         const CLASSE = { Transita: 't', Permanece: 'p', Desistente: 'd' };
-        const resultado = (v) => (v ? `<span class="r-${CLASSE[v]}">${e(v)}</span>`
-          : `<span class="r-falta">${vitrine ? 'a confirmar' : 'por marcar'}</span>`);
+        const resultado = (v) => (v ? `<span class="r-${CLASSE[v]}">${e(v)}</span>` : '<span class="r-falta">-</span>');
 
         const tabela = (ls, inicio) => `<table>
           <colgroup>${cols.map(([c]) => `<col class="c-${c}">`).join('')}</colgroup>
@@ -290,24 +287,13 @@ function createPreAvaliacoesApp() {
             : !o.so_falta || !r.pre_avaliacao));
           if (!ls.length) return '';
           const meio = Math.ceil(ls.length / 2);
-          const conta = (v) => ls.filter((r) => (r.pre_avaliacao || '') === v).length;
-          const totais = [['Transita', conta('Transita'), 't'], ['Permanece', conta('Permanece'), 'p'],
-            ['Desistente', conta('Desistente'), 'd'], [vitrine ? 'A confirmar' : 'Por marcar', conta(''), 'falta']]
-            .filter(([, n]) => n)
-            .map(([t, n, c]) => `<div class="tot tot-${c}"><b>${n}</b><span>${t}</span></div>`).join('');
           const meta = (rotulo, valor) => (valor ? `<div><span>${rotulo}</span>${valor}</div>` : '');
           return `<section class="pagina" data-n="${ls.length}" data-larga="${larga ? 1 : 0}">
-            <header class="timbre">${cabecalho}</header>
+            ${cabecalho ? `<header class="timbre">${cabecalho}</header>` : ''}
             <div class="turma">
-              <div class="turma-topo">
-                <div>
-                  <div class="kicker">Pauta · Ano lectivo ${e(ano)}</div>
-                  <h1>${e(x.name)}</h1>
-                </div>
-                <div class="totais"><div class="tot"><b>${ls.length}</b><span>Catecúmenos</span></div>${totais}</div>
-              </div>
+              <div class="kicker">Pauta · Ano lectivo ${e(ano)}</div>
+              <h1>${e(x.name)}</h1>
               <div class="meta">
-                ${meta('Fase', e(x.fase || ''))}
                 ${meta(x.catequista_adj ? 'Catequistas' : 'Catequista', [x.catequista, x.catequista_adj].filter(Boolean).map(e).join(' e '))}
                 ${meta('Horário', [x.dia, x.hora, x.local].filter(Boolean).map(e).join(' · '))}
               </div>
@@ -338,14 +324,8 @@ function createPreAvaliacoesApp() {
                             border-bottom: 2px solid var(--ouro); padding-bottom: 3mm; }
 
             .turma { border-left: 1.2mm solid var(--ouro); padding: 1mm 0 1mm 4mm; margin-bottom: 5mm; }
-            .turma-topo { display: flex; justify-content: space-between; align-items: flex-end; gap: 6mm; }
             .kicker { font-size: 9.5px; font-weight: 700; letter-spacing: 0.18em; text-transform: uppercase; color: var(--ouro-esc); }
             .turma h1 { font-size: 22px; line-height: 1.15; margin: 1mm 0 0; color: var(--azul); }
-            .totais { display: flex; gap: 2mm; flex-shrink: 0; }
-            .tot { text-align: center; min-width: 15mm; padding: 1.2mm 2mm; border: 1px solid var(--linha); border-radius: 1.5mm; }
-            .tot b { display: block; font-size: 17px; line-height: 1.1; color: var(--azul); }
-            .tot span { display: block; font-size: 8px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--cinza); }
-            .tot-p b { color: var(--ouro-esc); } .tot-d b, .tot-falta b { color: var(--cinza); }
             .meta { display: flex; flex-wrap: wrap; gap: 1mm 7mm; margin-top: 2.5mm; font-size: 12.5px; }
             .meta span { display: block; font-size: 8.5px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--cinza); }
 
@@ -364,10 +344,10 @@ function createPreAvaliacoesApp() {
             col.c-n { width: 2.8em; } col.c-res { width: 7.6em; } col.c-renov { width: 4.6em; }
             col.c-enc { width: 30%; } col.c-tel { width: 7.5em; }
             .nome, .enc { overflow-wrap: anywhere; }
-            .r-t { font-weight: 700; color: var(--azul); }
+            .r-t { font-weight: 700; color: #3f8f5a; }
             .r-p { font-weight: 700; color: var(--ouro-esc); }
             .r-d { color: var(--cinza); }
-            .r-falta { color: #b0b6bd; font-style: italic; }
+            .r-falta { color: var(--cinza); }
             .sim { color: var(--azul); font-weight: 700; } .nao, .isento { color: var(--cinza); }
             .isento { font-size: 0.85em; }
             @media screen {
