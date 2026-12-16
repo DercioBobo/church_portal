@@ -66,6 +66,17 @@ Actualizado em 3 de Outubro de 2026.
   - o estado dos catequistas.
 - [ ] Configurar a **"Fase Seguinte"** em todas as Fases. Sem isso, o Apuramento dessa fase é recusado.
 
+### Apuramento (passagem de ano) — revisão de 2026-12-16
+Corrigir antes de usar:
+- [ ] **Catecúmenos esquecidos:** ao submeter, comparar as linhas activas das turmas incluídas com `apuramento_item` e recusar se faltar alguém. Hoje, um catecúmeno acrescentado à turma depois de "Carregar catecúmenos" (ou uma linha apagada da lista) fica Activo numa turma Inactiva, sem turma nova e sem aviso.
+- [ ] **Nome do documento:** `APT-{YY}-{fase_actual}` usa o ano civil e não tem contador. Cancelar e criar um apuramento *novo* (sem "Emendar") para a mesma fase no mesmo ano civil dá nome duplicado. Proposta: `APT-{ano_lectivo_actual}-{fase_actual}-{##}`.
+
+Riscos a ter em conta:
+- [ ] **Cancelar tarde:** apaga as linhas das turmas novas (com renovações já marcadas) e põe todos Activos, mesmo quem foi transferido/inactivado no ano novo. Recusar o cancelamento quando o ano seguinte estiver "Em curso" ou as linhas novas já tiverem dados.
+- [ ] **Portal do catequista:** só mostra turmas activas; depois do apuramento o catequista perde a turma antiga e as novas não têm catequista/local/dia/hora. Opção: em "Manter Estrutura", copiar o catequista da turma de origem.
+- [ ] **Repetentes "Pendente":** os que Permanecem mantêm o estado da linha; um "Pendente" continua Pendente e conta como pré-inscrição sem turma. Os que Transitam ficam sempre Activos.
+- [ ] **"Encerrar turmas restantes"** (Abrir/Encerrar Ano) fecha as turmas mas não mexe nos catecúmenos: quem não foi marcado Crismado fica Activo numa turma fechada.
+
 ### Decisões em aberto
 - [ ] **Aniversários públicos:** o endpoint devolve o contacto e a data de nascimento completa. Proposta: devolver só o nome, a idade e a turma.
 - [ ] **Outros endpoints públicos:** `pesquisar` e `get_catecumenos_publicos` mostram nomes de encarregados. Rever o que deve ser público.

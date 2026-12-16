@@ -1335,6 +1335,32 @@ class TestRenovacao(BaseCatequese):
         self.assertEqual([e.name for e in x["entregas"]], [r["receita"], r2["receita"]])
 
 
+class TestPreAvaliacoes(BaseCatequese):
+    def test_pagina_conta_por_turma(self):
+        from portal.catequese.page.pre_avaliacoes.pre_avaliacoes import get_dados
+
+        cs = [catecumeno(f"_Teste PreAval {i}") for i in range(5)]
+        t = turma(FASE_A, cs, ano_nome=ano("2602"))
+        t.reload()
+        res = {cs[0].name: "Transita", cs[1].name: "Permanece", cs[2].name: "Desistente"}
+        for r in t.lista_catecumenos:
+            r.pre_avaliacao = res.get(r.catecumeno)
+        t.save()
+        frappe.db.set_value("Catecumeno", cs[4].name, "status", "Transferido")  # saiu: não conta
+
+        d = get_dados("2602")
+        x = next(x for x in d["turmas"] if x["name"] == t.name)
+        self.assertEqual((x["esperados"], x["avaliados"], x["falta"]), (4, 3, 1))
+        self.assertEqual((x["Transita"], x["Permanece"], x["Desistente"]), (1, 1, 1))
+        self.assertIsNone(x["apuramento"])
+        self.assertEqual([r.catecumeno for r in d["por_avaliar"] if r.turma == t.name], [cs[3].name])
+
+        # turmas da fase do Crisma ficam fora
+        fase("_Teste Fase Crisma Final", fase_de_sacramento=1, sacramento="Crisma")
+        final = turma("_Teste Fase Crisma Final", [catecumeno("_Teste PreAval Crisma")], ano_nome="2602")
+        self.assertNotIn(final.name, {x["name"] for x in get_dados("2602")["turmas"]})
+
+
 class TestRenovacaoSemValor(BaseCatequese):
     def test_completar_renovacoes_antigas(self):
         from portal.catequese.page.renovacoes.renovacoes import completar, get_dados
