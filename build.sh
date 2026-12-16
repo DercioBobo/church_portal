@@ -43,10 +43,28 @@ echo "A instalar dependências..."
 cd "$FRONTEND_DIR"
 npm install --silent
 
-echo "A compilar o frontend..."
-npm run build
-
 OUT_DIR="$FRONTEND_DIR/out"
+
+# Apagar o build anterior: se o "next build" parar a meio, não se copia um "out/" antigo
+# (aconteceu: o build parou sem erro e o script publicou a versão anterior como se fosse nova).
+rm -rf "$OUT_DIR"
+
+echo "A compilar o frontend..."
+if ! npm run build; then
+    echo ""
+    echo "ERRO: o 'next build' falhou (ver acima). Nada foi publicado; o portal continua como estava."
+    exit 1
+fi
+
+if [ ! -f "$OUT_DIR/index.html" ]; then
+    echo ""
+    echo "ERRO: o 'next build' terminou mas não gerou $OUT_DIR/index.html."
+    echo "  Causa mais comum: falta de memória (o processo é morto sem mensagem)."
+    echo "  Ver:  free -m   e   dmesg -T | grep -i -E 'killed process|out of memory' | tail"
+    echo "  Nada foi publicado; o portal continua como estava."
+    exit 1
+fi
+echo "Build OK: $(find "$OUT_DIR" -name '*.html' | wc -l) páginas geradas."
 
 # ── HTML pages → portal/www/portal/ ──────────────────────────────────────────
 # Frappe renders all files in www/ through Jinja. We must:
