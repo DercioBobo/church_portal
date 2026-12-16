@@ -23,8 +23,16 @@ def get_dados(ano=None):
 
     fases_crisma = frappe.get_all("Fase", filters={"fase_de_sacramento": 1, "sacramento": "Crisma"}, pluck="name")
     turmas = frappe.get_all("Turma", filters={"ano_lectivo": ano, "fase": ["not in", fases_crisma or [""]]},
-                            fields=["name", "fase", "catequista", "catequista_adj", "contacto", "contacto_adj", "status"],
+                            fields=["name", "fase", "catequista", "catequista_adj", "contacto", "contacto_adj", "status",
+                                    "local", "dia", "hora"],
                             order_by="fase asc, name asc", limit_page_length=0)
+    # Para a folha da vitrine: para onde vai quem transita (e quem permanece)
+    seguinte = {f.name: f for f in frappe.get_all(
+        "Fase", fields=["name", "fase_seguinte_transita", "fase_seguinte_permanece"], limit_page_length=0)}
+    for t in turmas:
+        f = seguinte.get(t.fase) or {}
+        t.fase_transita = f.get("fase_seguinte_transita")
+        t.fase_permanece = f.get("fase_seguinte_permanece") or t.fase
     linhas = frappe.db.sql("""
         SELECT tc.name AS linha, tc.parent AS turma, tc.catecumeno, tc.estado, tc.pre_avaliacao, tc.renovacao,
                tc.modified AS alterado_em, c.status, c.encarregado, c.contacto
