@@ -52,9 +52,12 @@ Pronto. O portal estará disponível em `https://erp.minha-paroquia.mz/portal`.
 ## Reconstruir o frontend (após alterar configuração)
 
 ```bash
-bash apps/portal/build.sh
+bash apps/portal/build.sh        # no fim limpa a cache do site (website_404)
 bench restart
 ```
+
+Se uma página nova do portal (ex.: `/portal/pauta/`) der "not found" depois do build:
+`bench --site <site> clear-website-cache` e recarregar com Ctrl+Shift+R.
 
 ---
 

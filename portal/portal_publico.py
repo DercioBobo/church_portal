@@ -74,7 +74,7 @@ def get_pauta():
     if not pauta_publicada(s):
         return {"publicada": False}
 
-    from portal.catequese.page.pre_avaliacoes.pre_avaliacoes import dados
+    from portal.catequese.page.pauta.pauta import dados
 
     ano = s.get("pauta_ano") or ano_actual()
     d = dados(ano)

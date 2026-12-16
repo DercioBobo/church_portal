@@ -181,15 +181,15 @@ frappe.ui.form.on('Turma', {
             // === BOTÕES DE PRÉ-AVALIAÇÃO ===
             frm.add_custom_button(__('Transita'), function() {
                 alterar_seleccionados(frm, 'pre_avaliacao', 'Transita');
-            }, __('Pré-Avaliação'));
+            }, __('Pauta'));
             
             frm.add_custom_button(__('Permanece'), function() {
                 alterar_seleccionados(frm, 'pre_avaliacao', 'Permanece');
-            }, __('Pré-Avaliação'));
+            }, __('Pauta'));
             
             frm.add_custom_button(__('Limpar'), function() {
                 alterar_seleccionados(frm, 'pre_avaliacao', '');
-            }, __('Pré-Avaliação'));
+            }, __('Pauta'));
             
             // === BOTÃO ACTIVAR TRANSITAM ===
             frm.add_custom_button(__('Activar Transitam'), function() {
@@ -262,7 +262,7 @@ function alterar_seleccionados(frm, campo, valor) {
     frm.refresh_field('lista_catecumenos');
     
     // Mensagem de confirmação
-    let campo_label = campo === 'estado' ? 'Estado' : 'Pré-Avaliação';
+    let campo_label = campo === 'estado' ? 'Estado' : 'Pauta';
     let valor_label = valor || '(vazio)';
     let msg = __('{0} alterado para "{1}" em {2} linha(s)', [campo_label, valor_label, seleccionados.length]);
     

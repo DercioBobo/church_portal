@@ -123,7 +123,7 @@ def _passos_encerrar(ano, seguinte):
         f"{faltam} fase(s) com turmas por apurar. O apuramento cria as turmas de {seguinte} "
         "e encerra as deste ano." if faltam else
         ("Todas as fases foram apuradas." if turmas else "Não há turmas neste ano."),
-        [_rota("Pré-avaliações", "/app/pre-avaliacoes"), _rota("Ver apuramentos", "/app/apuramento-de-turmas")], itens))
+        [_rota("Pauta", "/app/pauta"), _rota("Ver apuramentos", "/app/apuramento-de-turmas")], itens))
 
     # 3. Turmas que ficaram activas
     activas = [t.name for t in turmas if t.status == "Activo"]

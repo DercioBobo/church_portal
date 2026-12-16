@@ -1335,9 +1335,9 @@ class TestRenovacao(BaseCatequese):
         self.assertEqual([e.name for e in x["entregas"]], [r["receita"], r2["receita"]])
 
 
-class TestPreAvaliacoes(BaseCatequese):
+class TestPauta(BaseCatequese):
     def test_pagina_conta_por_turma(self):
-        from portal.catequese.page.pre_avaliacoes.pre_avaliacoes import get_dados
+        from portal.catequese.page.pauta.pauta import get_dados
 
         cs = [catecumeno(f"_Teste PreAval {i}") for i in range(5)]
         t = turma(FASE_A, cs, ano_nome=ano("2602"))

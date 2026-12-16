@@ -15,3 +15,4 @@ portal.patches.v1_0.livros_sacramentais
 portal.patches.v1_0.nome_dos_candidatos
 portal.patches.v1_0.portal_motivo_desistencia
 portal.patches.v1_0.portal_publico_opcoes
+portal.patches.v1_0.pauta_renomear

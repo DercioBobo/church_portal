@@ -87,6 +87,18 @@ mkdir -p "$PUBLIC_DIR"
 rm -rf "$PUBLIC_DIR/_next"
 cp -r "$OUT_DIR/_next" "$PUBLIC_DIR/_next"
 
+# ── Limpar a cache do site ───────────────────────────────────────────────────
+# O Frappe guarda em cache as respostas "página não encontrada" (website_404) e a lista de páginas.
+# Sem isto, uma página nova (ex.: /portal/pauta/) visitada antes do build continua a dar "not found".
+BENCH_DIR="$(cd "$SCRIPT_DIR/../.." && pwd)"
+if command -v bench &>/dev/null && [ -d "$BENCH_DIR/sites" ]; then
+    echo "A limpar a cache do site..."
+    (cd "$BENCH_DIR" && bench --site all clear-website-cache) \
+        || echo "AVISO: não foi possível limpar a cache. Corra: bench --site <site> clear-website-cache"
+else
+    echo "AVISO: corra 'bench --site <site> clear-website-cache' para as páginas novas aparecerem."
+fi
+
 echo ""
 echo "Build concluído!"
 echo "  HTML  → $WWW_DIR"
