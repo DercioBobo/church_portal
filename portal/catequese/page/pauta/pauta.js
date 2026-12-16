@@ -136,7 +136,7 @@ function createPreAvaliacoesApp() {
                     <li v-for="r in alunos[x.name] || []" :key="r.linha" :class="{ falta: !r.pre_avaliacao }">
                       <a :href="'/app/catecumeno/' + encodeURIComponent(r.catecumeno)">{{ r.catecumeno }}</a>
                       <span class="pa-alunos-res">
-                        <span v-if="r.pre_avaliacao" class="pa-chip" :class="classe(r.pre_avaliacao)">{{ r.pre_avaliacao }}</span>
+                        <span v-if="r.pre_avaliacao" class="pa-chip" :class="[classe(r.pre_avaliacao), { 'pa-com-motivo': motivo(r) }]" :title="motivo(r)">{{ r.pre_avaliacao }}</span>
                         <span v-else class="pa-chip falta">sem resultado</span>
                         <span v-if="r.renovacao" class="pa-chip" :title="'Renovação: ' + r.renovacao">renov. {{ r.renovacao }}</span>
                       </span>
@@ -161,7 +161,7 @@ function createPreAvaliacoesApp() {
             <td data-l="Catecúmeno"><a class="pa-nome" :href="'/app/catecumeno/' + encodeURIComponent(r.catecumeno)">{{ r.catecumeno }}</a></td>
             <td data-l="Turma" class="pa-small"><a :href="'/app/turma/' + encodeURIComponent(r.turma)">{{ r.turma }}</a></td>
             <td data-l="Catequista" class="pa-small">{{ r.catequista || '—' }}</td>
-            <td v-if="vista === 'aval'" data-l="Resultado"><span class="pa-chip" :class="classe(r.pre_avaliacao)">{{ r.pre_avaliacao }}</span>
+            <td v-if="vista === 'aval'" data-l="Resultado"><span class="pa-chip" :class="[classe(r.pre_avaliacao), { 'pa-com-motivo': motivo(r) }]" :title="motivo(r)">{{ r.pre_avaliacao }}</span>
               <span class="pa-small pa-muted"> {{ dia(r.alterado_em) }}</span></td>
             <td v-else data-l="Encarregado"><div class="pa-small">{{ r.encarregado || '—' }}</div><span v-if="r.contacto" v-html="tel(r.contacto)"></span></td>
           </tr>
@@ -418,9 +418,12 @@ function createPreAvaliacoesApp() {
       const dia = (x) => (x ? frappe.datetime.str_to_user(String(x).split(' ')[0]) : '—');
       const tel = (n) => (window.cq ? window.cq.telefone(n) : frappe.utils.escape_html(n));
       const classe = (r) => ({ Transita: 't', Permanece: 'p', Desistente: 'd' }[r] || '');
+      // Motivo ao passar o rato: porque permanece (ou porque desistiu)
+      const motivo = (r) => (r.pre_avaliacao === 'Permanece' ? r.motivo_permanencia
+        : r.pre_avaliacao === 'Desistente' ? r.motivo_desistencia : '') || '';
 
       return { d, ano, loading, vista, busca, fase, turma, resultado, soIncompletas, carregar, t, turmasVis, linhasVis,
-               waLembrar, exportar, pct, dia, tel, classe, abertas, aberta, alternar, alunos, imprimir };
+               waLembrar, exportar, pct, dia, tel, classe, motivo, abertas, aberta, alternar, alunos, imprimir };
     },
   });
 }

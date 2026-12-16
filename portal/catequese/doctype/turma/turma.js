@@ -128,6 +128,15 @@ frappe.ui.form.on('Turma', {
 
 
 // ─── Auto-preencher campo catequistas ────────────────────────────────────────
+// Sem barra lateral nem menu ⋯, mas com os comentários e a actividade em baixo.
+// (O "Hide Sidebar, Menu, and Comments" do doctype esconderia também os comentários.)
+frappe.ui.form.on('Turma', {
+    refresh(frm) {
+        frm.page.wrapper.find('.layout-side-section, .sidebar-toggle-btn').hide();
+        if (frm.page.menu_btn_group) frm.page.menu_btn_group.hide();
+    },
+});
+
 frappe.ui.form.on('Turma', {
     catequista(frm)     { update_catequistas(frm); },
     catequista_adj(frm) { update_catequistas(frm); }

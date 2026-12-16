@@ -204,3 +204,7 @@
   .pa-table tr.pa-detalhe td { padding: 6px 4px !important; }
   .pa-alunos { padding-left: 18px; }
 }
+
+/* Resultado com motivo (permanece / desistiu): ver ao passar o rato */
+.pa-chip.pa-com-motivo { cursor: help; text-decoration: underline dotted; text-underline-offset: 2px; }
+.pa-chip.pa-com-motivo::after { content: " ⓘ"; opacity: 0.7; }

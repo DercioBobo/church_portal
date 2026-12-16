@@ -58,6 +58,7 @@ def dados(ano=None):
         t.fase_permanece = f.get("fase_seguinte_permanece") or t.fase
     linhas = frappe.db.sql("""
         SELECT tc.name AS linha, tc.parent AS turma, tc.catecumeno, tc.estado, tc.pre_avaliacao, tc.renovacao,
+               tc.motivo_permanencia, tc.motivo_desistencia,
                tc.modified AS alterado_em, c.status, c.encarregado, c.contacto
         FROM `tabTurma Catecumenos` tc
         JOIN `tabTurma` t ON t.name = tc.parent AND t.ano_lectivo = %s
