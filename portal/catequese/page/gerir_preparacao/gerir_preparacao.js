@@ -156,25 +156,23 @@ function createGerirPreparacaoApp() {
         </div>
       </div>
 
-      <!-- Progresso -->
-      <div class="gp-kpis">
-        <div class="gp-kpi"><b>{{ vao.length }}</b><span>vão receber</span><small v-if="naoN">{{ naoN }} não vão</small></div>
-        <div class="gp-kpi" v-for="k in progresso" :key="k.rotulo" :class="{ completo: k.n === vao.length && vao.length }">
-          <b>{{ k.n }}<small>/{{ vao.length }}</small></b><span>{{ k.rotulo }}</span>
-          <i><em :style="{ width: pct(k.n) + '%' }"></em></i>
-        </div>
-        <div v-if="esperadoTotal" class="gp-kpi gp-kpi-dinheiro">
-          <b>{{ moeda(recebidoTotal) }}</b><span>recebido de {{ moeda(esperadoTotal) }}</span>
-          <i><em :style="{ width: Math.min(100, esperadoTotal ? recebidoTotal / esperadoTotal * 100 : 0) + '%' }"></em></i>
-        </div>
-      </div>
-
       <!-- Filtros -->
       <div class="gp-filtros">
         <input class="gp-search" v-model="busca" placeholder="Procurar candidato, turma, encarregado, padrinho, observação…">
-        <button v-for="f in FILTROS" :key="f.id" class="gp-filtro" :class="{ on: filtro === f.id }" @click="filtro = f.id">
-          {{ f.rotulo }} <b>{{ contar(f.id) }}</b></button>
-        <select v-model="turma" class="gp-select"><option value="">Todas as turmas</option><option v-for="t in turmas" :key="t" :value="t">{{ t }}</option></select>
+        <div class="gp-menu">
+          <button class="gp-btn" :class="{ 'gp-btn-activo': filtrosActivos }" @click="menu = menu === 'filtro' ? '' : 'filtro'">
+            ⏷ Filtrar<template v-if="filtrosActivos">: {{ rotuloFiltro }} <b>{{ visiveis.length }}</b></template> ▾</button>
+          <div v-if="menu === 'filtro'" class="gp-menu-itens gp-menu-longo gp-menu-filtro">
+            <div class="gp-colunas-g">Mostrar</div>
+            <button v-for="f in FILTROS" :key="f.id" class="gp-filtro-op" :class="{ on: filtro === f.id }" @click="filtro = f.id; menu = ''">
+              <span>{{ f.rotulo }}</span><b>{{ contar(f.id) }}</b></button>
+            <template v-if="turmas.length">
+              <div class="gp-colunas-g">Turma</div>
+              <select v-model="turma" class="gp-select"><option value="">Todas as turmas</option><option v-for="t in turmas" :key="t" :value="t">{{ t }}</option></select>
+            </template>
+            <button v-if="filtrosActivos" class="gp-colunas-repor" @click="filtro = 'todos'; turma = ''; menu = ''">Limpar filtros</button>
+          </div>
+        </div>
         <div class="gp-menu">
           <button class="gp-btn" @click="menu = menu === 'colunas' ? '' : 'colunas'">⚙ Colunas ▾</button>
           <div v-if="menu === 'colunas'" class="gp-menu-itens gp-menu-longo gp-colunas">
@@ -653,6 +651,9 @@ function createGerirPreparacaoApp() {
         enc: !!r.enc_obs,
         nao: r.situacao === NAO,
       }[f]);
+      const filtrosActivos = computed(() => filtro.value !== 'todos' || !!turma.value);
+      const rotuloFiltro = computed(() => [filtro.value !== 'todos' ? FILTROS.find((f) => f.id === filtro.value).rotulo : '', turma.value]
+        .filter(Boolean).join(' · '));
       const contar = (f) => (p.value ? p.value.candidatos.filter((r) => passaFiltro(r, f)).length : 0);
       const turmas = computed(() => (p.value ? [...new Set(p.value.candidatos.map((r) => r.turma).filter(Boolean))].sort() : []));
       const visiveis = computed(() => {
@@ -743,7 +744,7 @@ function createGerirPreparacaoApp() {
         nome, p, extra, lista, carregandoLista, emPreparacao, realizadasPorAno, passou, pctDe, busca, filtro, turma, ordem, painel, menu, seleccionados,
         abrirRota, carregar, guardar, emMassa, massaTexto, massaData, pagoCompleto, situacaoUma, dialogoSituacao, removerSel, removerUma,
         accao, acrescentarUm, urlImprimir, urlPdf, linkActivo, copiarLink, gerarLink, revogarLink, submeter,
-        NAO, vao, naoN, pagCols, progresso, esperadoTotal, recebidoTotal, FILTROS, contar, turmas, visiveis, linhaPainel,
+        NAO, vao, naoN, pagCols, progresso, esperadoTotal, recebidoTotal, FILTROS, filtrosActivos, rotuloFiltro, contar, turmas, visiveis, linhaPainel,
         todosSel, seleccionarTodos, alternarSel, estadoGuardar, textoGuardar, dia, moeda, pct, tel,
         escolhidas, colunasVisiveis, gruposColunas, alternarColuna, reporColunas,
       };
