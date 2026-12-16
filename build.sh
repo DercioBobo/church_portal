@@ -49,6 +49,12 @@ OUT_DIR="$FRONTEND_DIR/out"
 # (aconteceu: o build parou sem erro e o script publicou a versão anterior como se fosse nova).
 rm -rf "$OUT_DIR"
 
+# Memória do Node para o build (usa a swap se a RAM não chegar); a cache antiga do .next também sai
+export NODE_OPTIONS="${NODE_OPTIONS:---max-old-space-size=2048}"
+export NEXT_TELEMETRY_DISABLED=1
+rm -rf "$FRONTEND_DIR/.next"
+echo "Memória livre antes do build:"; free -m | sed -n '1,3p'
+
 echo "A compilar o frontend..."
 if ! npm run build; then
     echo ""
