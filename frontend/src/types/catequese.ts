@@ -141,3 +141,45 @@ export interface ResultadoPesquisa {
     status?: string;
   }[];
 }
+
+// ── Portal público: configuração e pauta ─────────────────────────────────────
+
+export interface PortalConfig {
+  menu: string[];      // links do menu do topo, ex.: ['/turmas', '/pauta']
+  atalhos: string[];   // cartões de "Acesso rápido"
+  inicio: string[];    // blocos da página inicial: 'aniversarios', 'catecumenos'
+  pauta: boolean;      // pauta publicada
+}
+
+export type ResultadoPauta = 'Transita' | 'Permanece' | 'Desistente' | null;
+
+export interface PautaAluno {
+  nome: string;
+  resultado: ResultadoPauta;
+}
+
+export interface PautaTurma {
+  turma: string;
+  fase: string;
+  catequista: string | null;
+  catequista_adj: string | null;
+  local: string | null;
+  dia: string | null;
+  hora: string | null;
+  fase_transita: string | null;
+  fase_permanece: string | null;
+  total: number;
+  transita: number;
+  permanece: number;
+  a_confirmar: number;
+  alunos: PautaAluno[];
+}
+
+export interface Pauta {
+  publicada: boolean;
+  ano?: string;
+  ano_seguinte?: string | null;
+  aviso?: string | null;
+  fases?: string[];
+  turmas?: PautaTurma[];
+}

@@ -1361,6 +1361,47 @@ class TestPreAvaliacoes(BaseCatequese):
         self.assertNotIn(final.name, {x["name"] for x in get_dados("2602")["turmas"]})
 
 
+class TestPortalPublico(BaseCatequese):
+    def _settings(self, **valores):
+        s = frappe.get_single("Catequese Settings")
+        s.update(valores)
+        s.save()
+        frappe.clear_document_cache("Catequese Settings", "Catequese Settings")
+
+    def test_menu_atalhos_e_pauta(self):
+        from portal.portal_publico import get_config, get_pauta
+
+        self._settings(menu_turmas=0, menu_pauta=1, atalho_pauta=1, pauta_publicada=0, inicio_catecumenos=0)
+        c = get_config()
+        self.assertNotIn("/turmas", c["menu"])
+        self.assertNotIn("/pauta", c["menu"])        # pauta não publicada: sem link
+        self.assertNotIn("/pauta", c["atalhos"])
+        self.assertNotIn("catecumenos", c["inicio"])
+        self.assertEqual(get_pauta(), {"publicada": False})
+
+        cs = [catecumeno(f"_Teste Pauta {i}") for i in range(3)]
+        t = turma(FASE_A, cs, ano_nome=ano("2603"))
+        t.reload()
+        res = {cs[0].name: "Transita", cs[1].name: "Desistente"}
+        for r in t.lista_catecumenos:
+            r.pre_avaliacao = res.get(r.catecumeno)
+            r.motivo_desistencia = "Mudou de casa" if r.catecumeno == cs[1].name else None
+        t.save()
+
+        self._settings(pauta_publicada=1, pauta_ano="2603", pauta_mostrar_desistentes=0)
+        self.assertIn("/pauta", get_config()["menu"])
+        p = get_pauta()
+        x = next(x for x in p["turmas"] if x["turma"] == t.name)
+        self.assertEqual({a["nome"]: a["resultado"] for a in x["alunos"]}, {cs[0].name: "Transita", cs[2].name: None})
+        self.assertEqual((x["transita"], x["a_confirmar"]), (1, 1))
+        self.assertNotIn("Mudou de casa", frappe.as_json(p))   # nada de motivos nem contactos
+        self.assertNotIn("841234567", frappe.as_json(p))
+
+        self._settings(pauta_mostrar_desistentes=1)
+        x = next(x for x in get_pauta()["turmas"] if x["turma"] == t.name)
+        self.assertIn(cs[1].name, {a["nome"] for a in x["alunos"]})
+
+
 class TestRenovacaoSemValor(BaseCatequese):
     def test_completar_renovacoes_antigas(self):
         from portal.catequese.page.renovacoes.renovacoes import completar, get_dados

@@ -3,6 +3,7 @@
 import { usePathname } from 'next/navigation';
 import { Menu, X, Search } from 'lucide-react';
 import { useState } from 'react';
+import { usePortalConfig } from '@/lib/usePortalConfig';
 
 const links = [
   { href: '/', label: 'Início' },
@@ -10,6 +11,7 @@ const links = [
   { href: '/turmas', label: 'Turmas' },
   { href: '/pesquisa', label: 'Pesquisa' },
   { href: '/aniversarios', label: 'Aniversários' },
+  { href: '/pauta', label: 'Pauta' },
 ];
 
 function toHref(path: string) {
@@ -24,6 +26,9 @@ export default function Nav() {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const short = process.env.NEXT_PUBLIC_PARISH_SHORT || 'PNSA';
+  // Links escolhidos em Catequese Settings → Portal Público ("Início" aparece sempre)
+  const { config } = usePortalConfig();
+  const visiveis = links.filter((l) => l.href === '/' || config.menu.includes(l.href));
 
   return (
     <nav className="bg-white sticky top-0 z-50 border-b border-cream-200 shadow-warm-xs">
@@ -42,7 +47,7 @@ export default function Nav() {
 
           {/* Desktop links */}
           <div className="hidden md:flex items-center gap-0.5 flex-1">
-            {links.map((l) => {
+            {visiveis.map((l) => {
               const isActive = pathname === l.href || pathname === l.href + '/';
               return (
                 <a
@@ -89,7 +94,7 @@ export default function Nav() {
         {/* Mobile menu */}
         {open && (
           <div className="md:hidden border-t border-cream-200 py-2 animate-fade-in">
-            {links.map((l) => {
+            {visiveis.map((l) => {
               const isActive = pathname === l.href || pathname === l.href + '/';
               return (
                 <a

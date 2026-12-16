@@ -19,6 +19,11 @@ RESULTADOS = ("Transita", "Permanece", "Desistente")
 @frappe.whitelist()
 def get_dados(ano=None):
     frappe.has_permission("Turma", "read", throw=True)
+    return dados(ano)
+
+
+def dados(ano=None):
+    """Os dados da página, sem verificar permissões (usado também pela pauta pública do portal)."""
     ano = ano or ano_actual()
 
     fases_crisma = frappe.get_all("Fase", filters={"fase_de_sacramento": 1, "sacramento": "Crisma"}, pluck="name")

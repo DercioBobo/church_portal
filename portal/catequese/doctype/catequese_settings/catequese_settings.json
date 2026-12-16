@@ -44,7 +44,31 @@
   "layout_preview",
   "advanced_section",
   "sections",
-  "field_config"
+  "field_config",
+  "tab_portal_publico",
+  "sec_pp_menu",
+  "menu_catecumenos",
+  "menu_turmas",
+  "menu_pesquisa",
+  "cb_pp_menu",
+  "menu_aniversarios",
+  "menu_pauta",
+  "sec_pp_atalhos",
+  "atalho_turmas",
+  "atalho_pesquisa",
+  "cb_pp_atalhos",
+  "atalho_aniversarios",
+  "atalho_pauta",
+  "sec_pp_inicio",
+  "inicio_aniversarios",
+  "cb_pp_inicio",
+  "inicio_catecumenos",
+  "sec_pp_pauta",
+  "pauta_publicada",
+  "pauta_ano",
+  "pauta_mostrar_desistentes",
+  "cb_pp_pauta",
+  "pauta_aviso"
  ],
  "fields": [
   {
@@ -280,11 +304,150 @@
    "fieldtype": "Table",
    "label": "Configuração de Campos",
    "options": "Catequista Portal Field"
+  },
+  {
+   "fieldname": "tab_portal_publico",
+   "fieldtype": "Tab Break",
+   "label": "Portal Público"
+  },
+  {
+   "description": "Links do menu no topo do portal público. \"Início\" aparece sempre.",
+   "fieldname": "sec_pp_menu",
+   "fieldtype": "Section Break",
+   "label": "Menu do topo"
+  },
+  {
+   "default": "1",
+   "fieldname": "menu_catecumenos",
+   "fieldtype": "Check",
+   "label": "Catecúmenos"
+  },
+  {
+   "default": "1",
+   "fieldname": "menu_turmas",
+   "fieldtype": "Check",
+   "label": "Turmas"
+  },
+  {
+   "default": "1",
+   "fieldname": "menu_pesquisa",
+   "fieldtype": "Check",
+   "label": "Pesquisa"
+  },
+  {
+   "fieldname": "cb_pp_menu",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "1",
+   "fieldname": "menu_aniversarios",
+   "fieldtype": "Check",
+   "label": "Aniversários"
+  },
+  {
+   "default": "0",
+   "description": "Só aparece se a pauta estiver publicada (abaixo).",
+   "fieldname": "menu_pauta",
+   "fieldtype": "Check",
+   "label": "Pauta"
+  },
+  {
+   "description": "Cartões de \"Acesso rápido\" na página inicial do portal.",
+   "fieldname": "sec_pp_atalhos",
+   "fieldtype": "Section Break",
+   "label": "Acesso rápido"
+  },
+  {
+   "default": "1",
+   "fieldname": "atalho_turmas",
+   "fieldtype": "Check",
+   "label": "Turmas"
+  },
+  {
+   "default": "1",
+   "fieldname": "atalho_pesquisa",
+   "fieldtype": "Check",
+   "label": "Pesquisa"
+  },
+  {
+   "fieldname": "cb_pp_atalhos",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "1",
+   "fieldname": "atalho_aniversarios",
+   "fieldtype": "Check",
+   "label": "Aniversários"
+  },
+  {
+   "default": "0",
+   "description": "Só aparece se a pauta estiver publicada (abaixo).",
+   "fieldname": "atalho_pauta",
+   "fieldtype": "Check",
+   "label": "Pauta"
+  },
+  {
+   "fieldname": "sec_pp_inicio",
+   "fieldtype": "Section Break",
+   "label": "Página inicial"
+  },
+  {
+   "default": "1",
+   "fieldname": "inicio_aniversarios",
+   "fieldtype": "Check",
+   "label": "Aniversariantes de hoje"
+  },
+  {
+   "fieldname": "cb_pp_inicio",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "1",
+   "fieldname": "inicio_catecumenos",
+   "fieldtype": "Check",
+   "label": "Tabela de todos os catecúmenos"
+  },
+  {
+   "description": "Resultados de cada turma (Transita / Permanece) marcados pelos catequistas na pré-avaliação. Mostra só o nome, a turma e o resultado: nunca contactos, motivos nem renovações.",
+   "fieldname": "sec_pp_pauta",
+   "fieldtype": "Section Break",
+   "label": "Pauta"
+  },
+  {
+   "default": "0",
+   "description": "Desmarcado: a página Pauta não mostra nada, mesmo para quem tiver o link.",
+   "fieldname": "pauta_publicada",
+   "fieldtype": "Check",
+   "label": "Publicar a pauta"
+  },
+  {
+   "description": "Vazio: o ano lectivo actual.",
+   "fieldname": "pauta_ano",
+   "fieldtype": "Link",
+   "label": "Ano da pauta",
+   "options": "Ano Lectivo"
+  },
+  {
+   "default": "0",
+   "description": "Desmarcado: os desistentes não aparecem na pauta pública.",
+   "fieldname": "pauta_mostrar_desistentes",
+   "fieldtype": "Check",
+   "label": "Mostrar desistentes"
+  },
+  {
+   "fieldname": "cb_pp_pauta",
+   "fieldtype": "Column Break"
+  },
+  {
+   "description": "Aparece no topo da pauta. Ex.: \"Resultados provisórios. Dúvidas: fale com o catequista.\"",
+   "fieldname": "pauta_aviso",
+   "fieldtype": "Small Text",
+   "label": "Aviso"
   }
  ],
  "issingle": 1,
  "links": [],
- "modified": "2026-10-04 15:05:42.000000",
+ "modified": "2026-12-16 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Catequese",
  "name": "Catequese Settings",

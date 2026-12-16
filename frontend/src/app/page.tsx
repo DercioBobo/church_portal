@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useRef, useCallback } from 'react';
 import {
-  BookOpen, ChevronRight, Search, X, Cake,
+  BookOpen, ChevronRight, Search, X, Cake, ClipboardList,
 } from 'lucide-react';
 
 import { api } from '@/lib/api';
@@ -10,6 +10,15 @@ import type { Aniversariante, ResultadoPesquisa } from '@/types/catequese';
 import BirthdayList from '@/components/BirthdayList';
 import PhaseChip from '@/components/PhaseChip';
 import CatecumenosTable from '@/components/CatecumenosTable';
+import { usePortalConfig } from '@/lib/usePortalConfig';
+
+// Cartões de "Acesso rápido" (os que aparecem escolhem-se em Catequese Settings → Portal Público)
+const ATALHOS = [
+  { href: '/turmas', titulo: 'Turmas', descricao: 'Ver todas as turmas', Icone: BookOpen },
+  { href: '/pesquisa', titulo: 'Pesquisa', descricao: 'Busca por nome completo', Icone: Search },
+  { href: '/aniversarios', titulo: 'Aniversários', descricao: 'Hoje e esta semana', Icone: Cake },
+  { href: '/pauta', titulo: 'Pauta', descricao: 'Resultados de cada turma', Icone: ClipboardList },
+];
 
 function useDebounce<T>(value: T, delay: number): T {
   const [debounced, setDebounced] = useState(value);
@@ -211,6 +220,8 @@ function HeroSearch() {
 export default function HomePage() {
   const [birthdays, setBirthdays] = useState<Aniversariante[]>([]);
   const parishName = process.env.NEXT_PUBLIC_PARISH_NAME || 'Portal de Catequese';
+  const { config } = usePortalConfig();
+  const atalhos = ATALHOS.filter((a) => config.atalhos.includes(a.href));
 
   useEffect(() => {
     api.getAniversariantes('hoje')
@@ -261,69 +272,46 @@ export default function HomePage() {
       </div>
 
       {/* ── Birthdays today ───────────────────────────────────────────── */}
-      <div className="animate-fade-up-2">
-        <BirthdayList birthdays={birthdays} />
-      </div>
-
-      {/* ── Quick nav ─────────────────────────────────────────────────── */}
-      <div className="animate-fade-up-3">
-        <h2 className="text-xs font-bold text-navy-900/40 uppercase tracking-widest mb-3">Acesso rápido</h2>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <a
-            href="/portal/turmas/"
-            className="flex items-center justify-between p-4 bg-white rounded-2xl border border-cream-300 shadow-warm-xs hover:shadow-warm hover:-translate-y-0.5 transition-all duration-150 group"
-          >
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-navy-900 flex items-center justify-center text-gold-400 shrink-0 group-hover:bg-navy-800 transition-colors">
-                <BookOpen className="w-4 h-4" />
-              </div>
-              <div>
-                <div className="text-sm font-semibold text-navy-900">Turmas</div>
-                <div className="text-xs text-slate-500">Ver todas as turmas</div>
-              </div>
-            </div>
-            <ChevronRight className="w-4 h-4 text-slate-300 group-hover:text-gold-500 transition-colors" />
-          </a>
-
-          <a
-            href="/portal/pesquisa/"
-            className="flex items-center justify-between p-4 bg-white rounded-2xl border border-cream-300 shadow-warm-xs hover:shadow-warm hover:-translate-y-0.5 transition-all duration-150 group"
-          >
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-navy-900 flex items-center justify-center text-gold-400 shrink-0 group-hover:bg-navy-800 transition-colors">
-                <Search className="w-4 h-4" />
-              </div>
-              <div>
-                <div className="text-sm font-semibold text-navy-900">Pesquisa</div>
-                <div className="text-xs text-slate-500">Busca por nome completo</div>
-              </div>
-            </div>
-            <ChevronRight className="w-4 h-4 text-slate-300 group-hover:text-gold-500 transition-colors" />
-          </a>
-
-          <a
-            href="/portal/aniversarios/"
-            className="flex items-center justify-between p-4 bg-white rounded-2xl border border-cream-300 shadow-warm-xs hover:shadow-warm hover:-translate-y-0.5 transition-all duration-150 group"
-          >
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-navy-900 flex items-center justify-center text-gold-400 shrink-0 group-hover:bg-navy-800 transition-colors">
-                <Cake className="w-4 h-4" />
-              </div>
-              <div>
-                <div className="text-sm font-semibold text-navy-900">Aniversários</div>
-                <div className="text-xs text-slate-500">Hoje e esta semana</div>
-              </div>
-            </div>
-            <ChevronRight className="w-4 h-4 text-slate-300 group-hover:text-gold-500 transition-colors" />
-          </a>
+      {config.inicio.includes('aniversarios') && (
+        <div className="animate-fade-up-2">
+          <BirthdayList birthdays={birthdays} />
         </div>
-      </div>
+      )}
+
+      {/* ── Quick nav (Catequese Settings → Portal Público → Acesso rápido) ── */}
+      {atalhos.length > 0 && (
+        <div className="animate-fade-up-3">
+          <h2 className="text-xs font-bold text-navy-900/40 uppercase tracking-widest mb-3">Acesso rápido</h2>
+          <div className={`grid grid-cols-1 gap-3 ${atalhos.length === 2 ? 'sm:grid-cols-2' : atalhos.length >= 4 ? 'sm:grid-cols-2 lg:grid-cols-4' : atalhos.length === 3 ? 'sm:grid-cols-3' : ''}`}>
+            {atalhos.map(({ href, titulo, descricao, Icone }) => (
+              <a
+                key={href}
+                href={`/portal${href}/`}
+                className="flex items-center justify-between p-4 bg-white rounded-2xl border border-cream-300 shadow-warm-xs hover:shadow-warm hover:-translate-y-0.5 transition-all duration-150 group"
+              >
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-navy-900 flex items-center justify-center text-gold-400 shrink-0 group-hover:bg-navy-800 transition-colors">
+                    <Icone className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <div className="text-sm font-semibold text-navy-900">{titulo}</div>
+                    <div className="text-xs text-slate-500">{descricao}</div>
+                  </div>
+                </div>
+                <ChevronRight className="w-4 h-4 text-slate-300 group-hover:text-gold-500 transition-colors" />
+              </a>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* ── Catecúmenos table ─────────────────────────────────────────── */}
-      <div className="animate-fade-up-4">
-        <h2 className="text-xs font-bold text-navy-900/40 uppercase tracking-widest mb-3">Todos os catecúmenos</h2>
-        <CatecumenosTable />
-      </div>
+      {config.inicio.includes('catecumenos') && (
+        <div className="animate-fade-up-4">
+          <h2 className="text-xs font-bold text-navy-900/40 uppercase tracking-widest mb-3">Todos os catecúmenos</h2>
+          <CatecumenosTable />
+        </div>
+      )}
 
     </div>
   );

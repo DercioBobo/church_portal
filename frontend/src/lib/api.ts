@@ -8,6 +8,8 @@ import type {
   PreparacaoSacramento,
   PreparacaoSacramentoLista,
   QuotaCatequistaRow,
+  PortalConfig,
+  Pauta,
 } from '@/types/catequese';
 
 const BASE_URL = process.env.NEXT_PUBLIC_FRAPPE_URL || '';
@@ -106,6 +108,13 @@ async function frappePOST<T>(method: string, data: Record<string, string | numbe
 }
 
 export const api = {
+  // ── Portal público (Catequese Settings → Portal Público) ─────────────────────
+  getConfig: () =>
+    frappeFetch<PortalConfig>('portal.portal_publico.get_config'),
+
+  getPauta: () =>
+    frappeFetch<Pauta>('portal.portal_publico.get_pauta'),
+
   getTurmas: () =>
     frappeFetch<Turma[]>(`${APP}.get_turmas_publicas`),
 
