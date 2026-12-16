@@ -26,7 +26,7 @@ def get_dados(ano=None):
                             fields=["name", "fase", "catequista", "catequista_adj", "contacto", "contacto_adj", "status"],
                             order_by="fase asc, name asc", limit_page_length=0)
     linhas = frappe.db.sql("""
-        SELECT tc.name AS linha, tc.parent AS turma, tc.catecumeno, tc.estado, tc.pre_avaliacao,
+        SELECT tc.name AS linha, tc.parent AS turma, tc.catecumeno, tc.estado, tc.pre_avaliacao, tc.renovacao,
                tc.modified AS alterado_em, c.status, c.encarregado, c.contacto
         FROM `tabTurma Catecumenos` tc
         JOIN `tabTurma` t ON t.name = tc.parent AND t.ano_lectivo = %s

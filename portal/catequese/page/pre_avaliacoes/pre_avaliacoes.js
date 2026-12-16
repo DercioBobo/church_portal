@@ -46,6 +46,7 @@ function createPreAvaliacoesApp() {
       <select class="pa-select" v-model="ano" @change="carregar">
         <option v-for="a in d.anos || []" :key="a" :value="a">{{ a }}</option>
       </select>
+      <button class="pa-btn" @click="imprimir" :disabled="!d.turmas">🖨 Imprimir</button>
       <button class="pa-btn" @click="exportar">⬇ Excel (CSV)</button>
       <button class="pa-btn" @click="carregar" :disabled="loading">↻</button>
     </div>
@@ -88,41 +89,65 @@ function createPreAvaliacoesApp() {
       <label v-if="vista === 'turmas'" class="pa-check"><input type="checkbox" v-model="soIncompletas"> só por completar</label>
     </div>
 
-    <!-- Por turma -->
+    <!-- Por turma (clicar na linha abre a lista dos catecúmenos) -->
     <section v-if="vista === 'turmas'" class="pa-card">
       <div v-if="!turmasVis.length" class="pa-vazio">{{ soIncompletas ? 'Todas as turmas estão completas. 🎉' : 'Nenhuma turma com catecúmenos neste ano.' }}</div>
-      <table v-else class="pa-table">
-        <thead><tr><th>Turma</th><th>Catequista</th><th>Avaliados</th><th>Resultados</th><th></th></tr></thead>
-        <tbody>
-          <tr v-for="x in turmasVis" :key="x.name">
-            <td data-l="Turma"><a class="pa-nome" :href="'/app/turma/' + encodeURIComponent(x.name)">{{ x.name }}</a>
-              <div class="pa-small pa-muted">{{ x.fase }}<template v-if="x.status !== 'Activo'"> · {{ x.status }}</template></div></td>
-            <td data-l="Catequista" class="pa-small">
-              <div>{{ x.catequista || '—' }} <span v-if="x.contacto" v-html="tel(x.contacto)"></span></div>
-              <div v-if="x.catequista_adj" class="pa-muted">{{ x.catequista_adj }} <span v-if="x.contacto_adj" v-html="tel(x.contacto_adj)"></span></div>
-            </td>
-            <td data-l="Avaliados">
-              <div class="pa-prog" :class="{ completo: !x.falta }"><b>{{ x.avaliados }}/{{ x.esperados }}</b><i><em :style="{ width: pct(x.avaliados, x.esperados) + '%' }"></em></i></div>
-              <div class="pa-small pa-muted">
-                <template v-if="!x.avaliados">ainda não começou</template>
-                <template v-else-if="x.falta"><a href="#" @click.prevent="vista = 'por'; turma = x.name">faltam {{ x.falta }}</a></template>
-                <template v-if="x.ultima"> · última: {{ dia(x.ultima) }}</template>
-              </div>
-            </td>
-            <td data-l="Resultados" class="pa-small">
-              <span class="pa-chip t" title="Transitam">T {{ x.Transita }}</span>
-              <span class="pa-chip p" title="Permanecem">P {{ x.Permanece }}</span>
-              <span class="pa-chip d" title="Desistentes">D {{ x.Desistente }}</span>
-            </td>
-            <td class="pa-acc">
-              <a v-if="x.apuramento" class="pa-chip ok" :href="'/app/apuramento-de-turmas/' + encodeURIComponent(x.apuramento)">apurada</a>
-              <span v-else-if="!x.falta" class="pa-chip ok">completa</span>
-              <a v-else-if="waLembrar(x)" class="pa-btn pa-btn-ouro" :href="waLembrar(x)" target="_blank"
-                 title="Mensagem de WhatsApp ao catequista com a lista do que falta">📲 Lembrar</a>
-            </td>
-          </tr>
-        </tbody>
-      </table>
+      <template v-else>
+        <div class="pa-barra">
+          <span class="pa-small pa-muted">Clique numa turma para ver os catecúmenos.</span>
+          <button class="pa-link" @click="abertas = turmasVis.map((x) => x.name)">abrir todas</button>
+          <button class="pa-link" @click="abertas = []">fechar todas</button>
+        </div>
+        <table class="pa-table">
+          <thead><tr><th class="pa-c-seta"></th><th>Turma</th><th>Catequista</th><th>Avaliados</th><th>Resultados</th><th></th></tr></thead>
+          <tbody>
+            <template v-for="x in turmasVis" :key="x.name">
+              <tr class="pa-linha-turma" :class="{ aberta: aberta(x.name) }" @click="alternar(x.name, $event)">
+                <td class="pa-c-seta"><span class="pa-seta">{{ aberta(x.name) ? '▾' : '▸' }}</span></td>
+                <td data-l="Turma" class="pa-c-titulo"><a class="pa-nome" :href="'/app/turma/' + encodeURIComponent(x.name)">{{ x.name }}</a>
+                  <div class="pa-small pa-muted">{{ x.fase }}<template v-if="x.status !== 'Activo'"> · {{ x.status }}</template></div></td>
+                <td data-l="Catequista" class="pa-small">
+                  <div>{{ x.catequista || '—' }} <span v-if="x.contacto" v-html="tel(x.contacto)"></span></div>
+                  <div v-if="x.catequista_adj" class="pa-muted">{{ x.catequista_adj }} <span v-if="x.contacto_adj" v-html="tel(x.contacto_adj)"></span></div>
+                </td>
+                <td data-l="Avaliados">
+                  <div class="pa-prog" :class="{ completo: !x.falta }"><b>{{ x.avaliados }}/{{ x.esperados }}</b><i><em :style="{ width: pct(x.avaliados, x.esperados) + '%' }"></em></i></div>
+                  <div class="pa-small pa-muted">
+                    <template v-if="!x.avaliados">ainda não começou</template>
+                    <template v-else-if="x.falta">faltam {{ x.falta }}</template>
+                    <template v-if="x.ultima"> · última: {{ dia(x.ultima) }}</template>
+                  </div>
+                </td>
+                <td data-l="Resultados" class="pa-small">
+                  <span class="pa-chip t" title="Transitam">T {{ x.Transita }}</span>
+                  <span class="pa-chip p" title="Permanecem">P {{ x.Permanece }}</span>
+                  <span class="pa-chip d" title="Desistentes">D {{ x.Desistente }}</span>
+                </td>
+                <td class="pa-acc">
+                  <a v-if="x.apuramento" class="pa-chip ok" :href="'/app/apuramento-de-turmas/' + encodeURIComponent(x.apuramento)">apurada</a>
+                  <span v-else-if="!x.falta" class="pa-chip ok">completa</span>
+                  <a v-else-if="waLembrar(x)" class="pa-btn pa-btn-ouro" :href="waLembrar(x)" target="_blank"
+                     title="Mensagem de WhatsApp ao catequista com a lista do que falta">📲 Lembrar</a>
+                </td>
+              </tr>
+              <tr v-if="aberta(x.name)" class="pa-detalhe">
+                <td colspan="6">
+                  <ol class="pa-alunos">
+                    <li v-for="r in alunos[x.name] || []" :key="r.linha" :class="{ falta: !r.pre_avaliacao }">
+                      <a :href="'/app/catecumeno/' + encodeURIComponent(r.catecumeno)">{{ r.catecumeno }}</a>
+                      <span class="pa-alunos-res">
+                        <span v-if="r.pre_avaliacao" class="pa-chip" :class="classe(r.pre_avaliacao)">{{ r.pre_avaliacao }}</span>
+                        <span v-else class="pa-chip falta">sem resultado</span>
+                        <span v-if="r.renovacao" class="pa-chip" :title="'Renovação: ' + r.renovacao">renov. {{ r.renovacao }}</span>
+                      </span>
+                    </li>
+                  </ol>
+                </td>
+              </tr>
+            </template>
+          </tbody>
+        </table>
+      </template>
     </section>
 
     <!-- Por avaliar / Avaliados -->
@@ -178,6 +203,84 @@ function createPreAvaliacoesApp() {
           && (!resultado.value || vista.value !== 'aval' || r.pre_avaliacao === resultado.value)
           && tem([r.catecumeno, r.turma, r.catequista, r.encarregado])));
 
+      // Turmas abertas (lista dos catecúmenos por baixo da linha)
+      const abertas = ref([]);
+      const aberta = (n) => abertas.value.includes(n);
+      function alternar(n, ev) {
+        if (ev && ev.target.closest('a, button, input, select')) return;  // links e botões da linha
+        abertas.value = aberta(n) ? abertas.value.filter((x) => x !== n) : abertas.value.concat(n);
+      }
+      // Todos os catecúmenos que contam, por turma (com e sem resultado), por ordem alfabética
+      const alunos = computed(() => {
+        const m = {};
+        (d.value.avaliados || []).concat(d.value.por_avaliar || []).forEach((r) => { (m[r.turma] = m[r.turma] || []).push(r); });
+        Object.values(m).forEach((l) => l.sort((a, b) => a.catecumeno.localeCompare(b.catecumeno)));
+        return m;
+      });
+
+      // Vista de impressão: uma tabela por turma (as turmas do filtro actual)
+      function imprimir() {
+        const dlg = new frappe.ui.Dialog({
+          title: __('Imprimir pré-avaliações'),
+          fields: [
+            { fieldname: 'renovacao', fieldtype: 'Check', label: __('Mostrar a renovação'), default: 0 },
+            { fieldname: 'encarregado', fieldtype: 'Check', label: __('Mostrar encarregado e contacto'), default: 0 },
+            { fieldname: 'so_falta', fieldtype: 'Check', label: __('Só os catecúmenos sem resultado'), default: 0 },
+            { fieldname: 'quebra', fieldtype: 'Check', label: __('Uma turma por página'), default: 1 },
+            { fieldname: 'info', fieldtype: 'HTML', options: `<p class="text-muted small">${
+              __('Imprime as {0} turma(s) que estão na lista (use a procura, a fase e "só por completar" para escolher).', [turmasVis.value.length])}</p>` },
+          ],
+          primary_action_label: __('Imprimir'),
+          primary_action(v) { dlg.hide(); abrirImpressao(v); },
+        });
+        dlg.show();
+      }
+
+      function abrirImpressao(o) {
+        const e = frappe.utils.escape_html;
+        const cols = ['#', 'Catecúmeno', 'Resultado'].concat(o.renovacao ? ['Renovação'] : [], o.encarregado ? ['Encarregado', 'Contacto'] : []);
+        const blocos = turmasVis.value.map((x) => {
+          const ls = (alunos.value[x.name] || []).filter((r) => !o.so_falta || !r.pre_avaliacao);
+          if (!ls.length) return '';
+          const linhas = ls.map((r, i) => `<tr>
+              <td class="n">${i + 1}</td><td>${e(r.catecumeno)}</td>
+              <td class="${r.pre_avaliacao ? '' : 'vazio'}">${e(r.pre_avaliacao || '')}</td>
+              ${o.renovacao ? `<td>${e(r.renovacao || '')}</td>` : ''}
+              ${o.encarregado ? `<td>${e(r.encarregado || '')}</td><td>${e(r.contacto || '')}</td>` : ''}</tr>`).join('');
+          return `<section>
+            <h2>${e(x.name)}</h2>
+            <p class="sub">${e(x.fase || '')} · Catequista: ${e(x.catequista || '—')}${x.catequista_adj ? ' / ' + e(x.catequista_adj) : ''}
+              · Avaliados ${x.avaliados}/${x.esperados} · T ${x.Transita} · P ${x.Permanece} · D ${x.Desistente}</p>
+            <table><thead><tr>${cols.map((c) => `<th>${c}</th>`).join('')}</tr></thead><tbody>${linhas}</tbody></table>
+          </section>`;
+        }).filter(Boolean);
+        if (!blocos.length) { frappe.msgprint(__('Nada para imprimir com estas opções.')); return; }
+
+        const w = window.open('', '_blank');
+        if (!w) { frappe.msgprint(__('O navegador bloqueou a janela de impressão. Permita pop-ups para este site.')); return; }
+        w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8">
+          <title>Pré-avaliações ${e(String(d.value.ano))}</title>
+          <style>
+            body { font-family: -apple-system, "Segoe UI", Arial, sans-serif; color: #111; margin: 24px; font-size: 12px; }
+            h1 { font-size: 18px; margin: 0 0 2px; } .topo { color: #555; margin: 0 0 16px; }
+            section { margin-bottom: 22px; ${o.quebra ? 'page-break-after: always; break-after: page;' : 'break-inside: avoid;'} }
+            section:last-child { page-break-after: auto; break-after: auto; }
+            h2 { font-size: 15px; margin: 0 0 2px; } .sub { color: #555; margin: 0 0 8px; }
+            table { width: 100%; border-collapse: collapse; }
+            th, td { border: 1px solid #bbb; padding: 4px 6px; text-align: left; }
+            th { background: #f3f3f3; font-size: 11px; text-transform: uppercase; }
+            td.n { width: 28px; text-align: right; color: #666; }
+            td.vazio { background: #fff7ed; }
+            @media print { body { margin: 10mm; } }
+          </style></head><body>
+          <h1>Pré-avaliações — ${e(String(d.value.ano))}</h1>
+          <p class="topo">Impresso em ${e(frappe.datetime.str_to_user(frappe.datetime.get_today()))}</p>
+          ${blocos.join('')}
+          <script>window.onload = function () { window.print(); };<\/script>
+          </body></html>`);
+        w.document.close();
+      }
+
       // Link de WhatsApp para o catequista com a lista dos que faltam
       function waLembrar(x) {
         const d9 = String(x.contacto || x.contacto_adj || '').replace(/\D/g, '');
@@ -214,7 +317,7 @@ function createPreAvaliacoesApp() {
       const classe = (r) => ({ Transita: 't', Permanece: 'p', Desistente: 'd' }[r] || '');
 
       return { d, ano, loading, vista, busca, fase, turma, resultado, soIncompletas, carregar, t, turmasVis, linhasVis,
-               waLembrar, exportar, pct, dia, tel, classe };
+               waLembrar, exportar, pct, dia, tel, classe, abertas, aberta, alternar, alunos, imprimir };
     },
   });
 }
