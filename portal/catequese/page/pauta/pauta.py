@@ -22,6 +22,19 @@ def get_dados(ano=None):
     return dados(ano)
 
 
+TIMBRE = "PNSA Assuncao Only"
+
+
+@frappe.whitelist()
+def get_timbre():
+    """O HTML do papel timbrado das folhas impressas: o "PNSA Assuncao Only" ou, se não existir, o timbre padrão."""
+    frappe.has_permission("Turma", "read", throw=True)
+    nome = frappe.db.get_value("Letter Head", TIMBRE) or frappe.db.get_value("Letter Head", {"is_default": 1})
+    if not nome:
+        return None
+    return frappe.db.get_value("Letter Head", nome, "content")
+
+
 def dados(ano=None):
     """Os dados da página, sem verificar permissões (usado também pela pauta pública do portal)."""
     ano = ano or ano_actual()
