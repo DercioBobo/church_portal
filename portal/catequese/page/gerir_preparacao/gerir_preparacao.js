@@ -120,6 +120,7 @@ function createGerirPreparacaoApp() {
           </div>
         </div>
         <div class="gp-head-accoes">
+          <button v-if="p.pode_editar" class="gp-btn gp-btn-novo" @click="acrescentarUm">＋ {{ extra ? 'Acrescentar pessoa' : 'Acrescentar catecúmeno' }}</button>
           <div v-if="p.pode_editar" class="gp-menu">
             <button class="gp-btn" @click="menu = menu === 'lista' ? '' : 'lista'">👥 Lista ▾</button>
             <div v-if="menu === 'lista'" class="gp-menu-itens">
@@ -170,7 +171,7 @@ function createGerirPreparacaoApp() {
 
       <!-- Filtros -->
       <div class="gp-filtros">
-        <input class="gp-search" v-model="busca" placeholder="Procurar candidato, turma, encarregado, padrinho…">
+        <input class="gp-search" v-model="busca" placeholder="Procurar candidato, turma, encarregado, padrinho, observação…">
         <button v-for="f in FILTROS" :key="f.id" class="gp-filtro" :class="{ on: filtro === f.id }" @click="filtro = f.id">
           {{ f.rotulo }} <b>{{ contar(f.id) }}</b></button>
         <select v-model="turma" class="gp-select"><option value="">Todas as turmas</option><option v-for="t in turmas" :key="t" :value="t">{{ t }}</option></select>
@@ -236,6 +237,9 @@ function createGerirPreparacaoApp() {
                 <span v-else-if="c.tipo === 'tel'" class="gp-tel-cel">
                   <input class="gp-cel" :value="r[c.campo] || ''" :disabled="!p.pode_editar" @change="guardar(r, c.campo, $event.target.value)" @keydown.enter="$event.target.blur()">
                   <button v-if="r[c.campo]" type="button" class="gp-wa" :data-cq-tel="r[c.campo]" title="WhatsApp ou chamada">☎</button></span>
+                <textarea v-else-if="c.tipo === 'obs'" class="gp-cel gp-cel-obs" rows="1" :value="r[c.campo] || ''" :disabled="!p.pode_editar"
+                          @change="guardar(r, c.campo, $event.target.value)"></textarea>
+                <span v-else-if="c.tipo === 'ro'" class="gp-cel-ro" :title="r[c.campo] || ''">{{ r[c.campo] || '' }}</span>
                 <input v-else class="gp-cel" :value="r[c.campo] || ''" :disabled="!p.pode_editar" @change="guardar(r, c.campo, $event.target.value)" @keydown.enter="$event.target.blur()">
               </td>
               <td class="gp-c-obs" @click="painel = r.name">
@@ -246,7 +250,7 @@ function createGerirPreparacaoApp() {
             </tr>
           </tbody>
         </table>
-        <div v-if="!visiveis.length" class="gp-vazio">{{ p.candidatos.length ? 'Nenhum candidato com estes filtros.' : (extra ? 'A lista está vazia. Use “Lista ▾ → Acrescentar pessoas”.' : 'A lista está vazia. Use “Lista ▾ → Listar candidatos”.') }}</div>
+        <div v-if="!visiveis.length" class="gp-vazio">{{ p.candidatos.length ? 'Nenhum candidato com estes filtros.' : (extra ? 'A lista está vazia. Use “＋ Acrescentar pessoa” (ou “Lista ▾ → Acrescentar pessoas” para vários de uma vez).' : 'A lista está vazia. Use “Lista ▾ → Listar candidatos” ou “＋ Acrescentar catecúmeno”.') }}</div>
       </div>
 
       <!-- Painel lateral do candidato -->
@@ -475,6 +479,36 @@ function createGerirPreparacaoApp() {
         });
       }
 
+      // ── Acrescentar um candidato e abrir logo o painel para preencher o resto ──
+      async function abrirNovo(r) {
+        await carregar();
+        if (r.linhas && r.linhas.length === 1) {
+          filtro.value = 'todos';
+          painel.value = r.linhas[0];
+        }
+      }
+      function acrescentarUm() {
+        menu.value = '';
+        if (!extra.value) { accao('catecumenos'); return; }
+        const d = new frappe.ui.Dialog({
+          title: __('Acrescentar pessoa'),
+          fields: [
+            { fieldname: 'nome_completo', fieldtype: 'Data', label: __('Nome completo'), reqd: 1 },
+            { fieldname: 'comunidade', fieldtype: 'Select', label: __('Comunidade'), options: [''].concat(p.value.opcoes.comunidade).join('\n') },
+            { fieldname: 'nota', fieldtype: 'HTML', options: `<p class="text-muted small">${__('A seguir abre-se a ficha para preencher contactos, padrinhos, pagamentos e o resto.')}</p>` },
+          ],
+          primary_action_label: __('Acrescentar'),
+          async primary_action(v) {
+            d.hide();
+            const r = await gpApi('acrescentar_pessoas', { nome: nome.value, nomes: v.nome_completo, comunidade: v.comunidade || '' });
+            if (!r.adicionados) { frappe.msgprint(__('{0} já está na lista.', [frappe.utils.escape_html(v.nome_completo)])); return; }
+            await abrirNovo(r);
+            frappe.show_alert({ message: __('Acrescentado(a). Preencha o resto na ficha.'), indicator: 'green' });
+          },
+        });
+        d.show();
+      }
+
       // ── Acções do cabeçalho ───────────────────────────────────────────────
       async function accao(qual) {
         menu.value = '';
@@ -507,7 +541,7 @@ function createGerirPreparacaoApp() {
               if (!v.catecumenos || !v.catecumenos.length) return;
               d.hide();
               const r = await gpApi('acrescentar_catecumenos', { nome: nome.value, catecumenos: v.catecumenos });
-              await carregar();
+              await abrirNovo(r);
               frappe.show_alert({ message: __('{0} catecúmeno(s) acrescentado(s).', [r.adicionados]), indicator: 'green' });
             },
           });
@@ -626,7 +660,7 @@ function createGerirPreparacaoApp() {
         const q = busca.value.trim().toLowerCase();
         const lst = p.value.candidatos.filter((r) => passaFiltro(r, filtro.value)
           && (!turma.value || r.turma === turma.value)
-          && (!q || [r.catecumeno, r.nome_completo, r.turma, r.encarregado, r.padrinhos, r.sacerdote].some((v) => (v || '').toLowerCase().includes(q))));
+          && (!q || [r.catecumeno, r.nome_completo, r.turma, r.encarregado, r.padrinhos, r.sacerdote, r.obs, r.enc_obs].some((v) => (v || '').toLowerCase().includes(q))));
         const nm = (r) => r.catecumeno || r.nome_completo || '';
         const chave = { nome: nm, turma: (r) => (r.turma || '') + nm(r), dia: (r) => (r.dia || 'zz') + nm(r) }[ordem.value];
         return lst.slice().sort((a, b) => chave(a).localeCompare(chave(b)));
@@ -668,6 +702,11 @@ function createGerirPreparacaoApp() {
           { id: 'idade', rotulo: 'Idade', tipo: 'num', grupo: 'Pessoal' },
           { id: 'data_de_nascimento', rotulo: 'Nascimento', tipo: 'data', grupo: 'Pessoal' },
           { id: 'comunidade', rotulo: 'Comunidade', tipo: 'sel', opcoes: 'comunidade', grupo: 'Pessoal' },
+          ...(extra.value ? [{ id: 'nome_completo', rotulo: 'Nome', tipo: 'txt', grupo: 'Pessoal' }] : []),
+          { id: 'obs', rotulo: 'Observações', tipo: 'obs', grupo: 'Observações' },
+          { id: 'enc_obs', rotulo: 'Obs. do encarregado', tipo: 'ro', grupo: 'Observações' },
+          { id: 'motivo_nao_recebe', rotulo: 'Motivo (não vai)', tipo: 'ro', grupo: 'Observações' },
+          { id: 'detalhe_situacao', rotulo: 'Detalhe da situação', tipo: 'obs', grupo: 'Observações' },
         ].map((c) => Object.assign({ campo: c.id }, c));
       });
       const colunasVisiveis = computed(() => todasColunas.value.filter((c) => escolhidas.value.includes(c.id)));
@@ -703,7 +742,7 @@ function createGerirPreparacaoApp() {
       return {
         nome, p, extra, lista, carregandoLista, emPreparacao, realizadasPorAno, passou, pctDe, busca, filtro, turma, ordem, painel, menu, seleccionados,
         abrirRota, carregar, guardar, emMassa, massaTexto, massaData, pagoCompleto, situacaoUma, dialogoSituacao, removerSel, removerUma,
-        accao, urlImprimir, urlPdf, linkActivo, copiarLink, gerarLink, revogarLink, submeter,
+        accao, acrescentarUm, urlImprimir, urlPdf, linkActivo, copiarLink, gerarLink, revogarLink, submeter,
         NAO, vao, naoN, pagCols, progresso, esperadoTotal, recebidoTotal, FILTROS, contar, turmas, visiveis, linhaPainel,
         todosSel, seleccionarTodos, alternarSel, estadoGuardar, textoGuardar, dia, moeda, pct, tel,
         escolhidas, colunasVisiveis, gruposColunas, alternarColuna, reporColunas,

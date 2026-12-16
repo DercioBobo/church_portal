@@ -324,18 +324,18 @@ def acrescentar_pessoas(nome, nomes, comunidade=None):
         frappe.throw(_("Só nas preparações extraordinárias. Nas outras, use Listar candidatos."))
     nomes = nomes if isinstance(nomes, list) else str(nomes or "").splitlines()
     existentes = {nome_candidato(r).strip().lower() for r in doc.get(TABELA)}
-    adicionados = 0
+    novos = []
     for n in nomes:
         n = " ".join(str(n).split())
         if not n or n.lower() in existentes:
             continue
         existentes.add(n.lower())
-        doc.append(TABELA, {"nome_completo": n, "comunidade": comunidade or None, "situacao": "Vai receber",
-                            "ficha": 0, "documentos_padrinhos": 0})
-        adicionados += 1
-    if adicionados:
+        novos.append(doc.append(TABELA, {"nome_completo": n, "comunidade": comunidade or None, "situacao": "Vai receber",
+                                         "ficha": 0, "documentos_padrinhos": 0}))
+    if novos:
         doc.save()
-    return {"adicionados": adicionados}
+    # "linhas": as linhas novas, para a página abrir logo o painel do candidato acrescentado
+    return {"adicionados": len(novos), "linhas": [r.name for r in novos]}
 
 
 @frappe.whitelist()
@@ -364,23 +364,22 @@ def acrescentar_catecumenos(nome, catecumenos):
     _rascunho(doc)
     _so_catecumenos(doc)
     existentes = {r.catecumeno for r in doc.get(TABELA) if r.catecumeno}
-    adicionados = 0
+    novos = []
     for c in frappe.get_all("Catecumeno", filters={"name": ["in", _carregar(catecumenos) or [""]]},
                             fields=["name", "fase", "turma", "sexo", "idade", "data_de_nascimento", "comunidade",
                                     "encarregado", "contacto", "padrinhos", "contacto_padrinhos"]):
         if c.name in existentes:
             continue
-        doc.append(TABELA, {
+        novos.append(doc.append(TABELA, {
             "catecumeno": c.name, "turma": c.turma, "fase": c.fase, "sexo": c.sexo, "idade": c.idade,
             "data_de_nascimento": c.data_de_nascimento, "comunidade": c.comunidade,
             "encarregado": c.encarregado, "contacto_encarregado": c.contacto,
             "padrinhos": c.padrinhos, "contacto_padrinhos": c.contacto_padrinhos,
             "situacao": "Vai receber", "ficha": 0, "documentos_padrinhos": 0,
-        })
-        adicionados += 1
-    if adicionados:
+        }))
+    if novos:
         doc.save()
-    return {"adicionados": adicionados}
+    return {"adicionados": len(novos), "linhas": [r.name for r in novos]}
 
 
 # ── Link e submissão ─────────────────────────────────────────────────────────

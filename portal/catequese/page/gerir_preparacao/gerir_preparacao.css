@@ -36,6 +36,7 @@
 }
 .gp-btn:hover { border-color: var(--gp-gold-line); background: var(--gp-gold-soft); color: var(--gp-gold-text); }
 .gp-btn-ouro { background: linear-gradient(135deg, #c99a3a, #a8782a); border-color: #a8782a; color: #fff; }
+.gp-btn-novo { border-color: var(--gp-gold-line); color: var(--gp-gold-text); font-weight: 700; }
 .gp-btn-ouro:hover { background: linear-gradient(135deg, #b8882e, #8a6418); color: #fff; }
 .gp-btn-perigo:hover { background: #fef2f2; border-color: #fecaca; color: #b91c1c; }
 .gp-link { background: none; border: 0; color: var(--gp-muted); font-size: 0.8rem; cursor: pointer; text-decoration: underline; }
@@ -170,6 +171,14 @@
 }
 .gp-cel:hover:not(:disabled) { border-color: var(--gp-border); background: var(--gp-card); }
 .gp-cel:focus { outline: none; border-color: var(--gp-gold); background: var(--gp-card); box-shadow: 0 0 0 3px var(--gp-gold-line); }
+/* Colunas de texto longo (observações): uma linha na tabela, cresce ao editar */
+.gp-tabela th.gp-t-obs, .gp-tabela td.gp-t-obs { min-width: 220px; }
+.gp-tabela th.gp-t-ro, .gp-tabela td.gp-t-ro { min-width: 160px; max-width: 260px; }
+.gp-cel-obs { display: block; height: 30px; padding: 5px 6px; line-height: 1.35; resize: vertical; font-family: inherit;
+              white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gp-cel-obs:focus { height: 84px; white-space: pre-wrap; overflow: auto; }
+.gp-cel-ro { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+             font-size: 0.8rem; color: var(--gp-muted); }
 .gp-num { text-align: right; font-variant-numeric: tabular-nums; }
 .gp-num.pago { color: #15803d; font-weight: 700; }
 .gp-num.parcial { color: #c2410c; font-weight: 700; }
