@@ -33,13 +33,39 @@
       return `<span class="cq-pill cq-pill--${tom}">${esc(estado)}</span>`;
     },
 
+    // Número clicável: ao clicar pergunta se é WhatsApp ou chamada (ver cq.contactar)
     telefone(numero, { escuro = false } = {}) {
       const d = digitos(numero);
       if (!d) return '<span class="cq-muted">sem contacto</span>';
       const intl = d.length === 9 ? '258' + d : d;
-      return `<span class="cq-tel${escuro ? ' cq-tel--escuro' : ''}">
-        <a href="tel:+${intl}">${esc(numero)}</a>
-        <a class="cq-wa" href="https://wa.me/${intl}" target="_blank" title="WhatsApp">WA</a></span>`;
+      return `<a class="cq-tel${escuro ? ' cq-tel--escuro' : ''}" href="tel:+${intl}" data-cq-tel="${intl}"
+        title="WhatsApp ou chamada">${esc(numero)}</a>`;
+    },
+
+    // Menu "WhatsApp / Ligar / Copiar" junto ao elemento clicado. `numero` em qualquer formato.
+    contactar(numero, el) {
+      const d = digitos(numero);
+      if (!d) return;
+      const intl = d.length === 9 ? '258' + d : d;
+      fecharContacto();
+      const m = document.createElement('div');
+      m.className = 'cq-contacto';
+      m.innerHTML = `
+        <div class="cq-contacto-num">+${esc(intl)}</div>
+        <a href="https://wa.me/${intl}" target="_blank" rel="noopener"><span>💬</span>WhatsApp</a>
+        <a href="tel:+${intl}"><span>📞</span>Ligar</a>
+        <button type="button" data-copiar><span>📋</span>Copiar número</button>`;
+      document.body.appendChild(m);
+      const r = el && el.getBoundingClientRect ? el.getBoundingClientRect() : { left: 20, top: 40, bottom: 60 };
+      const y = r.bottom + 4 + m.offsetHeight > window.innerHeight - 8 ? r.top - m.offsetHeight - 4 : r.bottom + 4;
+      m.style.left = Math.max(8, Math.min(r.left, window.innerWidth - m.offsetWidth - 8)) + 'px';
+      m.style.top = Math.max(8, y) + 'px';
+      m.addEventListener('click', (e) => {
+        if (e.target.closest('[data-copiar]')) {
+          frappe.utils.copy_to_clipboard('+' + intl);
+        }
+        setTimeout(fecharContacto, 0);
+      });
     },
 
     // Marca ✓ / ✗ com rótulo
@@ -76,6 +102,25 @@
       return `<button class="btn btn-sm ${primario ? 'btn-primary' : 'btn-default'}" data-cq-accao="${i}">${esc(rotulo)}</button>`;
     },
   };
+
+  function fecharContacto() {
+    document.querySelectorAll('.cq-contacto').forEach((m) => m.remove());
+  }
+
+  // Qualquer elemento com data-cq-tel (o número) abre o menu em vez de ligar logo
+  document.addEventListener('click', (e) => {
+    const alvo = e.target.closest('[data-cq-tel]');
+    if (alvo) {
+      e.preventDefault();
+      e.stopPropagation();
+      window.cq.contactar(alvo.getAttribute('data-cq-tel'), alvo);
+    } else if (!e.target.closest('.cq-contacto')) {
+      fecharContacto();
+    }
+  }, true);
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') fecharContacto(); });
+  window.addEventListener('scroll', fecharContacto, true);
+  $(document).on('page-change', fecharContacto);
 })();
 
 // Barra lateral (sidebar) fechada por omissão em formulários e listas.

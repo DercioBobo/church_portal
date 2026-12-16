@@ -180,11 +180,7 @@
 .cr-block { display: block; }
 
 .cr-phone { display: inline-flex; align-items: center; gap: 4px; margin-right: 8px; white-space: nowrap; }
-#cr-app .cr-phone a:first-child { color: var(--cr-text); font-variant-numeric: tabular-nums; }
-#cr-app .cr-wa {
-  padding: 0 5px; border-radius: 4px; font-size: 0.65rem; font-weight: 700; line-height: 16px;
-  background: rgba(22, 163, 74, 0.12); color: var(--cr-wa);
-}
+#cr-app .cr-phone { color: var(--cr-text); font-variant-numeric: tabular-nums; }
 .cr-badge {
   display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 0.7rem; margin-left: 4px; font-weight: 500;
   background: var(--cr-accent-soft); color: var(--cr-accent); vertical-align: middle;
@@ -246,5 +242,5 @@
   .cr-table tr.cr-grupo { padding: 0; }
   .cr-table tr.cr-grupo td { padding: 8px 14px; }
   .cr-phone { margin: 0 8px 2px 0; }
-  #cr-app .cr-wa { line-height: 20px; padding: 0 8px; }   /* maior para o dedo */
+  #cr-app .cr-phone { line-height: 24px; }   /* maior para o dedo */
 }

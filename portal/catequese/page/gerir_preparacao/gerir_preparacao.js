@@ -235,7 +235,7 @@ function createGerirPreparacaoApp() {
                 <input v-else-if="c.tipo === 'data'" class="gp-cel" type="date" :value="r[c.campo] || ''" :disabled="!p.pode_editar" @change="guardar(r, c.campo, $event.target.value)">
                 <span v-else-if="c.tipo === 'tel'" class="gp-tel-cel">
                   <input class="gp-cel" :value="r[c.campo] || ''" :disabled="!p.pode_editar" @change="guardar(r, c.campo, $event.target.value)" @keydown.enter="$event.target.blur()">
-                  <a v-if="r[c.campo]" class="gp-wa" :href="wa(r[c.campo])" target="_blank" title="WhatsApp">WA</a></span>
+                  <button v-if="r[c.campo]" type="button" class="gp-wa" :data-cq-tel="r[c.campo]" title="WhatsApp ou chamada">☎</button></span>
                 <input v-else class="gp-cel" :value="r[c.campo] || ''" :disabled="!p.pode_editar" @change="guardar(r, c.campo, $event.target.value)" @keydown.enter="$event.target.blur()">
               </td>
               <td class="gp-c-obs" @click="painel = r.name">
@@ -696,10 +696,6 @@ function createGerirPreparacaoApp() {
             if (Array.isArray(g)) escolhidas.value = g;
           } catch (e) { /* preferência inválida: fica o padrão */ }
         } });
-      const wa = (n) => {
-        const d = String(n || '').split(/[\/,;|]| e /)[0].replace(/\D/g, '');
-        return 'https://wa.me/' + (d.length === 9 ? '258' + d : d);
-      };
 
       // fecha menus ao clicar fora
       document.addEventListener('click', (e) => { if (!e.target.closest('.gp-menu')) menu.value = ''; });
@@ -710,7 +706,7 @@ function createGerirPreparacaoApp() {
         accao, urlImprimir, urlPdf, linkActivo, copiarLink, gerarLink, revogarLink, submeter,
         NAO, vao, naoN, pagCols, progresso, esperadoTotal, recebidoTotal, FILTROS, contar, turmas, visiveis, linhaPainel,
         todosSel, seleccionarTodos, alternarSel, estadoGuardar, textoGuardar, dia, moeda, pct, tel,
-        escolhidas, colunasVisiveis, gruposColunas, alternarColuna, reporColunas, wa,
+        escolhidas, colunasVisiveis, gruposColunas, alternarColuna, reporColunas,
       };
     },
   });

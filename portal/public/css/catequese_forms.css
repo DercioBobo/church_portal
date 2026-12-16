@@ -132,13 +132,33 @@
 .cq-marca small { color: var(--cq-ink); }
 .cq-marca small { font-weight: 400; opacity: 0.85; }
 
-.cq-tel { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
-.cq-tel a:first-child { font-variant-numeric: tabular-nums; }
-.cq-wa {
-  padding: 0 6px; border-radius: 4px; font-size: 0.66rem; font-weight: 800; line-height: 17px;
-  background: #ecfdf3; color: #15803d !important; border: 1px solid #bbf7d0; text-decoration: none !important;
+/* Número de telefone: um clique abre o menu WhatsApp / Ligar / Copiar (cq.contactar) */
+a.cq-tel, [data-cq-tel] {
+  white-space: nowrap; font-variant-numeric: tabular-nums; cursor: pointer;
+  text-decoration: underline dotted; text-underline-offset: 3px;
 }
-.cq-wa:hover { background: #22c55e; color: #fff !important; border-color: #22c55e; }
+a.cq-tel:hover, [data-cq-tel]:hover { text-decoration-style: solid; }
+.cq-contacto {
+  position: fixed; z-index: 1100; min-width: 190px; padding: 6px;
+  background: var(--card-bg, #fff); color: var(--text-color, #1f2937);
+  border: 1px solid var(--border-color, #e5e7eb); border-radius: 12px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.16); font-size: 0.86rem;
+  animation: cq-contacto-in 0.12s ease-out;
+}
+@keyframes cq-contacto-in { from { opacity: 0; transform: translateY(-4px); } }
+.cq-contacto-num {
+  padding: 4px 10px 6px; font-size: 0.72rem; color: var(--text-muted, #6b7280);
+  font-variant-numeric: tabular-nums; border-bottom: 1px solid var(--border-color, #e5e7eb); margin-bottom: 4px;
+}
+.cq-contacto a, .cq-contacto button {
+  display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 10px; border: 0; border-radius: 8px;
+  background: none; color: inherit !important; text-decoration: none !important; font: inherit; text-align: left; cursor: pointer;
+}
+.cq-contacto a:hover, .cq-contacto button:hover { background: var(--subtle-fg, #f3f4f6); }
+.cq-contacto span { width: 18px; text-align: center; }
+@media (max-width: 720px) {
+  .cq-contacto a, .cq-contacto button { padding: 12px 10px; }   /* maior para o dedo */
+}
 .cq-muted { opacity: 0.7; }
 
 /* ── Histórico (linha do tempo) ──────────────────────────────────────────── */

@@ -54,12 +54,6 @@ function telLink(p) {
   const d = firstNumber(p);
   return d ? `tel:${d.length === 9 ? '+258' + d : '+' + d}` : null;
 }
-function waLink(p) {
-  let d = firstNumber(p);
-  if (!d) return null;
-  if (d.length === 9) d = '258' + d;
-  return `https://wa.me/${d}`;
-}
 function norm(s) {
   return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 }
@@ -629,8 +623,9 @@ function createConsultaApp() {
   })
     .component('phone', {
       props: ['n'],
-      template: `<span v-if="n" class="cr-phone"><a :href="tel(n)">{{ n }}</a><a :href="wa(n)" target="_blank" class="cr-wa" title="WhatsApp">WA</a></span>`,
-      setup() { return { tel: telLink, wa: waLink }; },
+      // um clique no número pergunta WhatsApp ou chamada (cq.contactar, em catequese_forms.js)
+      template: `<a v-if="n" class="cr-phone" :href="tel(n)" :data-cq-tel="n" title="WhatsApp ou chamada">{{ n }}</a>`,
+      setup() { return { tel: telLink }; },
     })
     .component('tabela-catecumenos', {
       props: ['rows', 'semTurma', 'ordenar', 'seta', 'agrupar'],
