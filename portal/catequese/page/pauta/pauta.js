@@ -268,8 +268,10 @@ function createPreAvaliacoesApp() {
 
         const cols = [['n', 'Nº'], ['nome', 'Catecúmeno'], ['res', 'Resultado']]
           .concat(o.renovacao ? [['renov', 'Renov.']] : [], larga ? [['enc', 'Encarregado'], ['tel', 'Contacto']] : []);
-        const renov = (v) => (v === 'Sim' ? '<span class="sim">✓</span>' : v === 'Isento' ? 'Isento' : '-');
-        const resultado = (v) => (v ? e(v) : `<span class="falta">${vitrine ? 'A confirmar' : 'Por marcar'}</span>`);
+        const renov = (v) => (v === 'Sim' ? '<span class="sim">✓</span>' : v === 'Isento' ? '<span class="isento">isento</span>' : '<span class="nao">–</span>');
+        const CLASSE = { Transita: 't', Permanece: 'p', Desistente: 'd' };
+        const resultado = (v) => (v ? `<span class="r-${CLASSE[v]}">${e(v)}</span>`
+          : `<span class="r-falta">${vitrine ? 'a confirmar' : 'por marcar'}</span>`);
 
         const tabela = (ls, inicio) => `<table>
           <colgroup>${cols.map(([c]) => `<col class="c-${c}">`).join('')}</colgroup>
@@ -288,16 +290,27 @@ function createPreAvaliacoesApp() {
             : !o.so_falta || !r.pre_avaliacao));
           if (!ls.length) return '';
           const meio = Math.ceil(ls.length / 2);
-          const linha = (rotulo, valor) => (valor ? `<div class="r">${rotulo}:</div><div>${valor}</div>` : '');
+          const conta = (v) => ls.filter((r) => (r.pre_avaliacao || '') === v).length;
+          const totais = [['Transita', conta('Transita'), 't'], ['Permanece', conta('Permanece'), 'p'],
+            ['Desistente', conta('Desistente'), 'd'], [vitrine ? 'A confirmar' : 'Por marcar', conta(''), 'falta']]
+            .filter(([, n]) => n)
+            .map(([t, n, c]) => `<div class="tot tot-${c}"><b>${n}</b><span>${t}</span></div>`).join('');
+          const meta = (rotulo, valor) => (valor ? `<div><span>${rotulo}</span>${valor}</div>` : '');
           return `<section class="pagina" data-n="${ls.length}" data-larga="${larga ? 1 : 0}">
             <header class="timbre">${cabecalho}</header>
-            <div class="info">
-              ${linha('Fase', e(x.fase || ''))}
-              ${linha('Turma', e(x.name))}
-              ${linha('Catequistas', [x.catequista, x.catequista_adj].filter(Boolean).map(e).join(', '))}
-              ${linha('Horário', [x.dia, x.hora, x.local].filter(Boolean).map(e).join(' · '))}
-              ${linha('Ano lectivo', e(ano))}
-              ${vitrine ? '' : linha('Resumo', `avaliados ${x.avaliados}/${x.esperados} · transitam ${x.Transita} · permanecem ${x.Permanece} · desistentes ${x.Desistente}`)}
+            <div class="turma">
+              <div class="turma-topo">
+                <div>
+                  <div class="kicker">Pauta · Ano lectivo ${e(ano)}</div>
+                  <h1>${e(x.name)}</h1>
+                </div>
+                <div class="totais"><div class="tot"><b>${ls.length}</b><span>Catecúmenos</span></div>${totais}</div>
+              </div>
+              <div class="meta">
+                ${meta('Fase', e(x.fase || ''))}
+                ${meta(x.catequista_adj ? 'Catequistas' : 'Catequista', [x.catequista, x.catequista_adj].filter(Boolean).map(e).join(' e '))}
+                ${meta('Horário', [x.dia, x.hora, x.local].filter(Boolean).map(e).join(' · '))}
+              </div>
             </div>
             <div class="corpo">
               <div class="um">${tabela(ls, 0)}</div>
@@ -307,36 +320,56 @@ function createPreAvaliacoesApp() {
         }).filter(Boolean);
         if (!paginas.length) { w.close(); frappe.msgprint(__('Nada para imprimir com estas opções.')); return; }
 
+        // Cores do timbre da paróquia: azul-marinho e dourado
         w.document.open();
         w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8">
           <base href="${e(location.origin)}/">
           <title>Pauta ${e(ano)}</title>
           <style>
             @page { size: A4 portrait; margin: 10mm; }
+            :root { --azul: #1a3a5c; --ouro: #c8a84b; --ouro-esc: #8a6d1f; --linha: #e3e6ea; --suave: #f6f7f9; --cinza: #8a919a; }
             * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-            body { font-family: Arial, Helvetica, sans-serif; color: #111; margin: 0; }
+            body { font-family: "Segoe UI", Arial, Helvetica, sans-serif; color: #1d232b; margin: 0; }
             .pagina { height: 276mm; display: flex; flex-direction: column; page-break-after: always; break-after: page; }
             .pagina:last-child { page-break-after: auto; break-after: auto; }
-            .timbre { margin-bottom: 4mm; }
+            .timbre { margin-bottom: 5mm; }
             .timbre img { max-width: 100%; height: auto; }
-            .timbre-texto { text-align: center; font-family: Georgia, serif; font-size: 20px; font-weight: bold;
-                            border-bottom: 2px solid #c9a24a; padding-bottom: 3mm; }
-            .info { display: grid; grid-template-columns: max-content 1fr; gap: 0.5mm 6mm; font-size: 13px; margin-bottom: 4mm; }
-            .info .r { font-weight: bold; }
+            .timbre-texto { text-align: center; font-family: Georgia, serif; font-size: 20px; font-weight: bold; color: var(--azul);
+                            border-bottom: 2px solid var(--ouro); padding-bottom: 3mm; }
+
+            .turma { border-left: 1.2mm solid var(--ouro); padding: 1mm 0 1mm 4mm; margin-bottom: 5mm; }
+            .turma-topo { display: flex; justify-content: space-between; align-items: flex-end; gap: 6mm; }
+            .kicker { font-size: 9.5px; font-weight: 700; letter-spacing: 0.18em; text-transform: uppercase; color: var(--ouro-esc); }
+            .turma h1 { font-size: 22px; line-height: 1.15; margin: 1mm 0 0; color: var(--azul); }
+            .totais { display: flex; gap: 2mm; flex-shrink: 0; }
+            .tot { text-align: center; min-width: 15mm; padding: 1.2mm 2mm; border: 1px solid var(--linha); border-radius: 1.5mm; }
+            .tot b { display: block; font-size: 17px; line-height: 1.1; color: var(--azul); }
+            .tot span { display: block; font-size: 8px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--cinza); }
+            .tot-p b { color: var(--ouro-esc); } .tot-d b, .tot-falta b { color: var(--cinza); }
+            .meta { display: flex; flex-wrap: wrap; gap: 1mm 7mm; margin-top: 2.5mm; font-size: 12.5px; }
+            .meta span { display: block; font-size: 8.5px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--cinza); }
+
             .corpo { flex: 1; min-height: 0; overflow: hidden; font-size: 13px; }
-            .duas { display: none; gap: 3mm; align-items: flex-start; }
+            .duas { display: none; gap: 6mm; align-items: flex-start; }
             .duas table { flex: 1; min-width: 0; }
             table { width: 100%; border-collapse: collapse; table-layout: fixed; }
-            th { background: #555; color: #fff; font-weight: bold; text-align: left; padding: 0.55em 0.5em; }
-            td { padding: 0.5em 0.5em; border-bottom: 1px solid #ddd; vertical-align: top; line-height: 1.25; }
-            tbody tr:nth-child(even) td { background: #f4f4f4; }
-            .n { text-align: center; color: #666; }
-            .res, .renov { text-align: center; }
-            col.c-n { width: 2.6em; } col.c-res { width: 7.2em; } col.c-renov { width: 4.4em; }
+            th { font-size: 0.72em; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--azul);
+                 text-align: left; padding: 0 0.5em 0.6em; border-bottom: 2px solid var(--azul); }
+            td { padding: 0.42em 0.5em; border-bottom: 1px solid var(--linha); vertical-align: top; line-height: 1.25; }
+            tbody tr:nth-child(even) td { background: var(--suave); }
+            th.n, td.n { text-align: right; padding-right: 0.9em; }
+            td.n { color: var(--cinza); font-variant-numeric: tabular-nums; font-size: 0.85em; padding-top: 0.55em; }
+            td.nome { font-weight: 500; }
+            th.res, td.res, th.renov, td.renov { text-align: center; }
+            col.c-n { width: 2.8em; } col.c-res { width: 7.6em; } col.c-renov { width: 4.6em; }
             col.c-enc { width: 30%; } col.c-tel { width: 7.5em; }
             .nome, .enc { overflow-wrap: anywhere; }
-            .falta { color: #777; font-style: italic; }
-            .sim { color: #2e7d32; font-weight: bold; }
+            .r-t { font-weight: 700; color: var(--azul); }
+            .r-p { font-weight: 700; color: var(--ouro-esc); }
+            .r-d { color: var(--cinza); }
+            .r-falta { color: #b0b6bd; font-style: italic; }
+            .sim { color: var(--azul); font-weight: 700; } .nao, .isento { color: var(--cinza); }
+            .isento { font-size: 0.85em; }
             @media screen {
               body { background: #ddd; padding: 10mm 0; }
               .pagina { width: 190mm; margin: 0 auto 20mm; background: #fff; box-shadow: 0 0 0 10mm #fff, 0 2px 14px 10mm rgba(0,0,0,.15); }

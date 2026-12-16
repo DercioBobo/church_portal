@@ -32,7 +32,12 @@ def get_timbre():
     nome = frappe.db.get_value("Letter Head", TIMBRE) or frappe.db.get_value("Letter Head", {"is_default": 1})
     if not nome:
         return None
-    return frappe.db.get_value("Letter Head", nome, "content")
+    content = frappe.db.get_value("Letter Head", nome, "content") or ""
+    # O timbre pode ter Jinja ({% set primary = ... %}), como nos formatos de impressão
+    try:
+        return frappe.render_template(content, {"doc": frappe._dict(), "letter_head": nome})
+    except Exception:
+        return content
 
 
 def dados(ano=None):
