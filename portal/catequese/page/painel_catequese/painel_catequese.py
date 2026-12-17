@@ -60,7 +60,7 @@ PAGINAS = {
         "descricao": "Retiros por fase: datas, locais, oradores e programa.",
     },
     "renovacoes": {
-        "icone": "🔁", "grupo": "Finanças", "ordem": 2,
+        "icone": "💳", "grupo": "Finanças", "ordem": 2,
         "descricao": "Quem renovou e quanto, por turma e por ano, e o que cada catequista já entregou.",
     },
     "despesas-catequese": {
