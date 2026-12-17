@@ -208,3 +208,6 @@
 .pa-chip[title]:not([title=""]) { cursor: help; }
 .pa-chip.pa-com-motivo { text-decoration: underline dotted; text-underline-offset: 2px; }
 .pa-chip.pa-com-motivo::after { content: " ⓘ"; opacity: 0.7; }
+
+/* Filtro de estado activo: destacado, para se ver que a lista está filtrada */
+.pa-select.pa-select-on { border-color: var(--pa-gold); color: var(--pa-gold-text); font-weight: 600; }

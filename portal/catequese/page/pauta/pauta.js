@@ -86,12 +86,13 @@ function createPreAvaliacoesApp() {
         <option v-for="x in d.turmas.filter((x) => !fase || x.fase === fase)" :key="x.name" :value="x.name">{{ x.name }}</option></select>
       <select v-if="vista === 'aval'" class="pa-select" v-model="resultado"><option value="">Todos os resultados</option>
         <option>Transita</option><option>Permanece</option><option>Desistente</option></select>
-      <label v-if="vista === 'turmas'" class="pa-check"><input type="checkbox" v-model="soIncompletas"> só por completar</label>
+      <select class="pa-select" :class="{ 'pa-select-on': estado }" v-model="estado" title="Filtrar as turmas pelo que falta marcar">
+        <option v-for="e in ESTADOS" :key="e.id" :value="e.id">{{ e.rotulo }}{{ e.id ? ' (' + contarEstado(e.id) + ')' : '' }}</option></select>
     </div>
 
     <!-- Por turma (clicar na linha abre a lista dos catecúmenos) -->
     <section v-if="vista === 'turmas'" class="pa-card">
-      <div v-if="!turmasVis.length" class="pa-vazio">{{ soIncompletas ? 'Todas as turmas estão completas. 🎉' : 'Nenhuma turma com catecúmenos neste ano.' }}</div>
+      <div v-if="!turmasVis.length" class="pa-vazio">{{ estado ? 'Nenhuma turma neste estado.' : 'Nenhuma turma com catecúmenos neste ano.' }}</div>
       <template v-else>
         <div class="pa-barra">
           <span class="pa-small pa-muted">Clique numa turma para ver os catecúmenos.</span>
@@ -180,7 +181,24 @@ function createPreAvaliacoesApp() {
       const fase = ref('');
       const turma = ref('');
       const resultado = ref('');
-      const soIncompletas = ref(false);
+      // Estado da turma: o que falta marcar (falta = esperados - avaliados)
+      const estado = ref('');
+      const ESTADOS = [
+        { id: '', rotulo: 'Todas as turmas' },
+        { id: 'completas', rotulo: 'Completas' },
+        { id: 'incompletas', rotulo: 'Incompletas (todas)' },
+        { id: 'quase', rotulo: 'Faltam até 5' },
+        { id: 'muitas', rotulo: 'Faltam mais de 5' },
+        { id: 'nada', rotulo: 'Ainda não começaram' },
+      ];
+      const noEstado = (x, e) => ({
+        '': true,
+        completas: !x.falta,
+        incompletas: x.falta > 0,
+        quase: x.falta > 0 && x.falta <= 5,
+        muitas: x.falta > 5,
+        nada: x.esperados > 0 && !x.avaliados,
+      }[e]);
 
       function carregar() {
         loading.value = true;
@@ -195,11 +213,16 @@ function createPreAvaliacoesApp() {
       const t = computed(() => d.value.totais || {});
       const q = () => busca.value.trim().toLowerCase();
       const tem = (vals) => !q() || vals.some((v) => (v || '').toLowerCase().includes(q()));
-      const turmasVis = computed(() => (d.value.turmas || []).filter((x) =>
-        (!fase.value || x.fase === fase.value) && (!soIncompletas.value || x.falta)
-        && tem([x.name, x.fase, x.catequista, x.catequista_adj])));
+      // Turmas da fase e da procura, antes do filtro de estado (para as contagens do filtro)
+      const turmasBase = computed(() => (d.value.turmas || []).filter((x) =>
+        (!fase.value || x.fase === fase.value) && tem([x.name, x.fase, x.catequista, x.catequista_adj])));
+      const contarEstado = (e) => turmasBase.value.filter((x) => noEstado(x, e)).length;
+      const turmasVis = computed(() => turmasBase.value.filter((x) => noEstado(x, estado.value)));
+      // Nos outros separadores o estado também conta: só as linhas das turmas nesse estado
+      const turmasNoEstado = computed(() => new Set((d.value.turmas || []).filter((x) => noEstado(x, estado.value)).map((x) => x.name)));
       const linhasVis = computed(() => ((vista.value === 'por' ? d.value.por_avaliar : d.value.avaliados) || [])
         .filter((r) => (!fase.value || r.fase === fase.value) && (!turma.value || r.turma === turma.value)
+          && (!estado.value || turmasNoEstado.value.has(r.turma))
           && (!resultado.value || vista.value !== 'aval' || r.pre_avaliacao === resultado.value)
           && tem([r.catecumeno, r.turma, r.catequista, r.encarregado])));
 
@@ -425,7 +448,7 @@ function createPreAvaliacoesApp() {
       const dica = (r) => motivo(r) ? 'Motivo: ' + motivo(r)
         : ['Permanece', 'Desistente'].includes(r.pre_avaliacao) ? 'Sem motivo indicado' : '';
 
-      return { d, ano, loading, vista, busca, fase, turma, resultado, soIncompletas, carregar, t, turmasVis, linhasVis,
+      return { d, ano, loading, vista, busca, fase, turma, resultado, estado, ESTADOS, contarEstado, carregar, t, turmasVis, linhasVis,
                waLembrar, exportar, pct, dia, tel, classe, motivo, dica, abertas, aberta, alternar, alunos, imprimir };
     },
   });
