@@ -84,15 +84,40 @@
 .pc-editar .pc-org { background: var(--pc-accent); color: #fff; }
 .pc-org-dica { display: none; text-align: center; margin: -10px 0 14px; font-size: 0.8rem; color: var(--pc-muted); }
 .pc-editar .pc-org-dica { display: block; }
+/* ao organizar: só os ícones e os botões Repor ordem / Concluído */
+.pc-editar .pc-stats, .pc-editar .pc-tabs { display: none; }
+.pc-editar .pc-barra { grid-template-columns: 1fr; }
+.pc-editar .pc-org-accoes { grid-column: 1; justify-self: center; }
 
 /* Organizar: os ícones tremem (como no telemóvel) e arrastam-se com o rato ou o dedo */
-.pc-editar .pc-ordenavel .pc-app { cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-user-drag: none; }
+.pc-editar .pc-ordenavel .pc-app {
+  position: relative; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-user-drag: none;
+}
 .pc-editar .pc-ordenavel .pc-app:hover { background: none; }
-.pc-editar .pc-ordenavel .pc-app-i { animation: pc-tremer 0.32s ease-in-out infinite alternate; }
-.pc-editar .pc-ordenavel .pc-app:nth-child(2n) .pc-app-i { animation-delay: -0.16s; }
-.pc-ordenavel .pc-app.pc-arrastar { cursor: grabbing; opacity: 0.55; }
-.pc-ordenavel .pc-app.pc-arrastar .pc-app-i { animation: none; transform: scale(1.08); box-shadow: 0 8px 20px -6px rgba(15, 23, 42, 0.35); }
-@keyframes pc-tremer { from { transform: rotate(-1.5deg); } to { transform: rotate(1.5deg); } }
+/* ícone com contorno tracejado e a "tremer" como no iPhone */
+.pc-editar .pc-ordenavel .pc-app-i {
+  border: 1.5px dashed var(--pc-accent); background: var(--pc-accent-soft);
+  animation: pc-tremer 0.26s ease-in-out infinite alternate;
+}
+.pc-editar .pc-ordenavel .pc-app:nth-child(3n+1) .pc-app-i { animation-duration: 0.24s; animation-delay: -0.05s; }
+.pc-editar .pc-ordenavel .pc-app:nth-child(3n+2) .pc-app-i { animation-duration: 0.29s; animation-delay: -0.12s; animation-direction: alternate-reverse; }
+/* pega (⋮⋮) no canto do ícone: "pode arrastar" */
+.pc-editar .pc-ordenavel .pc-app::before {
+  content: "⋮⋮"; position: absolute; top: 4px; left: 50%; margin-left: -38px; z-index: 1;
+  width: 20px; height: 20px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+  font-size: 9px; letter-spacing: -2px; color: #fff; background: var(--pc-accent);
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.3);
+}
+.pc-ordenavel .pc-app.pc-arrastar { cursor: grabbing; z-index: 2; }
+.pc-ordenavel .pc-app.pc-arrastar .pc-app-i {
+  animation: none; transform: scale(1.12); border-style: solid; background: var(--pc-card);
+  box-shadow: 0 10px 24px -6px rgba(15, 23, 42, 0.4);
+}
+@keyframes pc-tremer {
+  0% { transform: rotate(-2.5deg) translateY(0); }
+  50% { transform: rotate(0deg) translateY(-1px); }
+  100% { transform: rotate(2.5deg) translateY(0); }
+}
 @media (prefers-reduced-motion: reduce) { .pc-editar .pc-ordenavel .pc-app-i { animation: none; } }
 
 /* Recentes: uma faixa suave por cima de todos os ícones, como a "dock" do telemóvel */
@@ -132,17 +157,16 @@
 .pc-vazio { text-align: center; color: var(--pc-muted); padding: 40px; }
 
 @media (max-width: 760px) {
+  /* telemóvel: sem números nem separadores, só os ícones */
+  .pc-stats, .pc-tabs { display: none; }
+  .pc-barra { grid-template-columns: 1fr; margin-bottom: 12px; }
+  .pc-org-accoes { grid-column: 1; justify-self: end; }
   #pc-app { padding: 10px 12px 40px; }
   .pc-topo { flex-wrap: wrap; align-items: center; }
   .pc-topo-dir { width: 100%; }
   .pc-procura { flex: 1; width: auto; }
   .pc-q { font-size: 16px; }   /* evita o zoom no iPhone */
   .pc-procura kbd { display: none; }
-  .pc-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-  .pc-tabs { width: auto; }
-  .pc-barra { grid-template-columns: 1fr auto; }
-  .pc-barra .pc-tabs { grid-column: 1; min-width: 0; }
-  .pc-org-accoes { grid-column: 2; }
   .pc-org-dica { margin-top: -12px; }
   .pc-grelha { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px 2px; }
   .pc-app-i { width: 54px; height: 54px; border-radius: 14px; font-size: 1.55rem; }

@@ -23,6 +23,9 @@ frappe.pages['painel-catequese'].on_page_load = function (wrapper) {
   const gravar = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* modo privado */ } };
 
   const TUDO = 'Tudo';
+  // no telemóvel não há separadores (nem números): mostra-se sempre "Tudo"
+  const telemovel = window.matchMedia('(max-width: 760px)');
+  telemovel.addEventListener('change', () => { if (areas.length) mostrar(); });
   let areas = [];        // [{ nome, itens: [{ href, titulo, icone, area }] }]
   let separador = ler('pc-separador', TUDO);
 
@@ -103,6 +106,12 @@ frappe.pages['painel-catequese'].on_page_load = function (wrapper) {
 
   function alternarEditar(v) {
     editar = v;
+    // organiza-se sempre em "Tudo" (os separadores e os números ficam escondidos enquanto se organiza)
+    if (editar && separador !== TUDO) {
+      separador = TUDO;
+      gravar('pc-separador', separador);
+      $root.find('.pc-tab').removeClass('on').filter((_, b) => $(b).data('area') === TUDO).addClass('on');
+    }
     $root.toggleClass('pc-editar', editar);
     $root.find('.pc-q').val('').prop('disabled', editar);
     $root.find('.pc-org').text(editar ? __('Concluído') : __('Organizar'));
@@ -193,7 +202,7 @@ frappe.pages['painel-catequese'].on_page_load = function (wrapper) {
       return;
     }
 
-    if (separador !== TUDO) {
+    if (separador !== TUDO && !telemovel.matches) {
       const a = areas.find((x) => x.nome === separador);
       $c.html(a ? grelha(ordenar(a.itens), true) : '');
     } else {
