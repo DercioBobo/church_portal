@@ -17,6 +17,8 @@
  "engine": "InnoDB",
  "field_order": [
   "data",
+  "column_break_ano",
+  "ano_lectivo",
   "section_break_ifnf",
   "nova_inscricao",
   "column_break_rzay",
@@ -50,6 +52,20 @@
   "naming_series"
  ],
  "fields": [
+  {
+   "fieldname": "column_break_ano",
+   "fieldtype": "Column Break"
+  },
+  {
+   "description": "O ano em que o catecúmeno vai frequentar. Dá a série do número (Insc-27-…) e as turmas que aparecem. Por omissão: o \"Ano das inscrições\" das Catequese Settings.",
+   "fieldname": "ano_lectivo",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Ano lectivo",
+   "options": "Ano Lectivo",
+   "set_only_once": 1
+  },
   {
    "allow_bulk_edit": 0,
    "allow_in_quick_entry": 0,
@@ -1441,7 +1457,7 @@
    "fetch_if_empty": 0,
    "fieldname": "naming_series",
    "fieldtype": "Data",
-   "hidden": 0,
+   "hidden": 1,
    "hide_border": 0,
    "hide_days": 0,
    "hide_seconds": 0,
@@ -1491,7 +1507,7 @@
  "links": [],
  "make_attachments_public": 0,
  "max_attachments": 0,
- "modified": "2026-10-03 18:42:19.000000",
+ "modified": "2026-12-17 10:00:00.000000",
  "modified_by": "Administrator",
  "module": "Catequese",
  "name": "Inscricao",

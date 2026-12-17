@@ -14,6 +14,7 @@
   "local",
   "tab_ano",
   "ano_lectivo_actual",
+  "ano_inscricoes",
   "cb_ano",
   "ano_html",
   "tab_turmas",
@@ -123,6 +124,13 @@
    "fieldname": "ano_lectivo_actual",
    "fieldtype": "Link",
    "label": "Ano lectivo actual",
+   "options": "Ano Lectivo"
+  },
+  {
+   "description": "O ano das novas inscrições. No fim do ano, ponha aqui o ano seguinte (ex.: 2027) para as inscrições já ficarem para esse ano (número Insc-27-…), mesmo antes de haver turmas. Vazio = o ano lectivo actual.",
+   "fieldname": "ano_inscricoes",
+   "fieldtype": "Link",
+   "label": "Ano das inscrições",
    "options": "Ano Lectivo"
   },
   {
@@ -447,7 +455,7 @@
  ],
  "issingle": 1,
  "links": [],
- "modified": "2026-12-16 12:00:00.000000",
+ "modified": "2026-12-17 10:00:00.000000",
  "modified_by": "Administrator",
  "module": "Catequese",
  "name": "Catequese Settings",

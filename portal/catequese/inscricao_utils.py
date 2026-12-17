@@ -211,7 +211,8 @@ def sugerir_proxima_fase(fase_anterior):
 
 
 @frappe.whitelist()
-def get_turmas_disponiveis(fase):
+def get_turmas_disponiveis(fase, ano=None):
+    # `ano`: só as turmas desse ano lectivo (o da inscrição)
     """
     Retorna turmas activas para uma fase com contagem de catecúmenos.
     Sem gestão de capacidade - apenas informativo.
@@ -223,7 +224,8 @@ def get_turmas_disponiveis(fase):
         "Turma",
         filters={
             "fase": fase,
-            "status": "Activo"
+            "status": "Activo",
+            **({"ano_lectivo": ano} if ano else {}),
         },
         fields=[
             "name", "ano_lectivo", "catequistas", 
@@ -250,14 +252,14 @@ def get_turmas_disponiveis(fase):
 
 
 @frappe.whitelist()
-def sugerir_melhor_turma(fase):
+def sugerir_melhor_turma(fase, ano=None):
     """
     Sugere a turma com menos catecúmenos (para balancear).
     """
     if not fase:
         return {"turma": None, "motivo": "Fase não especificada"}
     
-    turmas = get_turmas_disponiveis(fase)
+    turmas = get_turmas_disponiveis(fase, ano)
     
     if not turmas:
         return {"turma": None, "motivo": "Nenhuma turma activa encontrada"}

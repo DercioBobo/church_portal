@@ -125,6 +125,12 @@ def ano_actual():
     return anos[0] if anos else None
 
 
+def ano_inscricoes():
+    """Ano das novas inscrições: o "Ano das inscrições" das Catequese Settings (ex.: 2027 durante as
+    inscrições do fim de 2026); senão o ano lectivo actual."""
+    return definicao("ano_inscricoes") or ano_actual()
+
+
 CAMPOS_VALOR_SACRAMENTO = ("valor_ofertorio", "valor_cracha", "valor_fotos", "valor_accao_gracas")
 
 
@@ -148,6 +154,7 @@ def boot_session(bootinfo):
         return
     bootinfo.catequese = {
         "ano_actual": ano_actual(),
+        "ano_inscricoes": ano_inscricoes(),
         "tamanho_minimo": definicao("tamanho_minimo"),
         "tamanho_ideal": definicao("tamanho_ideal"),
         "tamanho_maximo": definicao("tamanho_maximo"),

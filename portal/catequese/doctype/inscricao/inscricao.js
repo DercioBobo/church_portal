@@ -13,7 +13,26 @@
 // - Detecção de duplicados
 
 frappe.ui.form.on('Inscricao', {
-    
+
+    // Nova inscrição: o ano vem das Catequese Settings ("Ano das inscrições"), ex.: 2027 em Dezembro de 2026
+    onload(frm) {
+        const boot = frappe.boot.catequese || {};
+        if (frm.is_new() && !frm.doc.ano_lectivo && (boot.ano_inscricoes || boot.ano_actual)) {
+            frm.set_value('ano_lectivo', boot.ano_inscricoes || boot.ano_actual);
+        }
+        // Só turmas da fase e do ano da inscrição
+        frm.set_query('turma', () => ({
+            filters: Object.assign({ status: 'Activo' },
+                frm.doc.fase ? { fase: frm.doc.fase } : {},
+                frm.doc.ano_lectivo ? { ano_lectivo: frm.doc.ano_lectivo } : {}),
+        }));
+    },
+
+    ano_lectivo(frm) {
+        if (frm.doc.turma) frm.set_value('turma', '');
+        if (frm.doc.fase) mostrar_turmas_disponiveis(frm);
+    },
+
     refresh(frm) {
         // Se tem fase mas não tem turma, mostrar opção de alocar
         if (!frm.is_new() && frm.doc.docstatus === 0 && frm.doc.fase && !frm.doc.turma) {
@@ -345,7 +364,7 @@ function mostrar_turmas_disponiveis(frm) {
     
     frappe.call({
         method: 'portal.catequese.inscricao_utils.get_turmas_disponiveis',
-        args: { fase: frm.doc.fase },
+        args: { fase: frm.doc.fase, ano: frm.doc.ano_lectivo || '' },
         callback: function(r) {
             let turmas = r.message || [];
             
@@ -353,7 +372,7 @@ function mostrar_turmas_disponiveis(frm) {
                 // Mostrar aviso de nenhuma turma
                 let html = `
                     <div class="turmas-preview" style="margin-top: 15px; padding: 15px; background: #e3f2fd; border-radius: 8px; border-left: 4px solid #2196f3;">
-                        <strong>ℹ️ Nenhuma turma activa para ${frm.doc.fase}</strong><br>
+                        <strong>ℹ️ Nenhuma turma activa para ${frm.doc.fase}${frm.doc.ano_lectivo ? ' em ' + frm.doc.ano_lectivo : ''}</strong><br>
                         <span style="font-size: 13px; color: #666;">
                             As turmas ainda não foram criadas para esta fase.<br>
                             Pode submeter a inscrição sem turma (pré-inscrição) e alocar depois.

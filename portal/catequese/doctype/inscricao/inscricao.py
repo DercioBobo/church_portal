@@ -1,8 +1,32 @@
 import frappe
 from frappe.model.document import Document
+from frappe.model.naming import make_autoname
+
+from portal.catequese.utils import ano_inscricoes
 
 
 class Inscricao(Document):
+    def autoname(self):
+        # A série segue o ano lectivo da inscrição, não a data de hoje:
+        # inscrever em Dezembro de 2026 para 2027 dá Insc-27-01, Insc-27-02…
+        self._definir_ano()
+        ano = str(self.ano_lectivo or "")
+        yy = ano[-2:] if ano[-2:].isdigit() else frappe.utils.nowdate()[2:4]
+        self.name = make_autoname(f"Insc-{yy}-.##", doc=self)
+
+    def validate(self):
+        self._definir_ano()
+        if self.get("turma"):
+            ano_turma = frappe.db.get_value("Turma", self.turma, "ano_lectivo")
+            if self.ano_lectivo and ano_turma and str(ano_turma) != str(self.ano_lectivo):
+                frappe.throw(f"A turma {self.turma} é de {ano_turma}, mas a inscrição é para {self.ano_lectivo}. "
+                             "Escolha uma turma desse ano, ou deixe a turma vazia (pré-inscrição) "
+                             "e aloque quando as turmas existirem.")
+
+    def _definir_ano(self):
+        if not self.get("ano_lectivo"):
+            self.ano_lectivo = ano_inscricoes()
+
     def before_submit(self):
         # (era o Server Script "New Inscricao")
         self._criar_catecumeno()
@@ -31,6 +55,10 @@ class Inscricao(Document):
         else:
             c.turma = ""
             c.status = "Pendente"
+            if self.get("ano_lectivo"):
+                # para se saber, entre os pendentes, para que ano se inscreveram
+                nota = f"Pré-inscrição para {self.ano_lectivo} ({self.name})."
+                c.observacoes = f"{nota}\n\n{c.observacoes}" if c.observacoes else nota
 
         if self.get("baptismo"):
             c.baptismo = 1
