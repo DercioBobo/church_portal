@@ -609,6 +609,6 @@ function ps_resumo(frm) {
     st.textContent = `
         .ps-prog { display: inline-flex; align-items: center; gap: 6px; }
         .ps-prog i { display: inline-block; width: 70px; height: 6px; border-radius: 3px; background: rgba(184,136,46,.18); overflow: hidden; }
-        .ps-prog em { display: block; height: 100%; background: linear-gradient(90deg, #e8c464, #b8882e); }`;
+        .ps-prog em { display: block; height: 100%; background: #64748b; }`;
     document.head.appendChild(st);
 })();

@@ -126,7 +126,7 @@ function createPreAvaliacoesApp() {
                 <td class="pa-acc">
                   <a v-if="x.apuramento" class="pa-chip ok" :href="'/app/apuramento-de-turmas/' + encodeURIComponent(x.apuramento)">apurada</a>
                   <span v-else-if="!x.falta" class="pa-chip ok">completa</span>
-                  <a v-else-if="waLembrar(x)" class="pa-btn pa-btn-ouro" :href="waLembrar(x)" target="_blank"
+                  <a v-else-if="waLembrar(x)" class="pa-btn" :href="waLembrar(x)" target="_blank"
                      title="Mensagem de WhatsApp ao catequista com a lista do que falta">📲 Lembrar</a>
                 </td>
               </tr>
@@ -136,8 +136,8 @@ function createPreAvaliacoesApp() {
                     <li v-for="r in alunos[x.name] || []" :key="r.linha" :class="{ falta: !r.pre_avaliacao }">
                       <a :href="'/app/catecumeno/' + encodeURIComponent(r.catecumeno)">{{ r.catecumeno }}</a>
                       <span class="pa-alunos-res">
-                        <span v-if="r.pre_avaliacao" class="pa-chip" :class="[classe(r.pre_avaliacao), { 'pa-com-motivo': motivo(r) }]" :title="motivo(r)">{{ r.pre_avaliacao }}</span>
-                        <span v-else class="pa-chip falta">sem resultado</span>
+                        <span v-if="r.pre_avaliacao" class="pa-chip" :class="[classe(r.pre_avaliacao), { 'pa-com-motivo': motivo(r) }]" :title="dica(r)">{{ r.pre_avaliacao }}</span>
+                        <span v-else class="pa-chip falta">—</span>
                         <span v-if="r.renovacao" class="pa-chip" :title="'Renovação: ' + r.renovacao">renov. {{ r.renovacao }}</span>
                       </span>
                     </li>
@@ -161,7 +161,7 @@ function createPreAvaliacoesApp() {
             <td data-l="Catecúmeno"><a class="pa-nome" :href="'/app/catecumeno/' + encodeURIComponent(r.catecumeno)">{{ r.catecumeno }}</a></td>
             <td data-l="Turma" class="pa-small"><a :href="'/app/turma/' + encodeURIComponent(r.turma)">{{ r.turma }}</a></td>
             <td data-l="Catequista" class="pa-small">{{ r.catequista || '—' }}</td>
-            <td v-if="vista === 'aval'" data-l="Resultado"><span class="pa-chip" :class="[classe(r.pre_avaliacao), { 'pa-com-motivo': motivo(r) }]" :title="motivo(r)">{{ r.pre_avaliacao }}</span>
+            <td v-if="vista === 'aval'" data-l="Resultado"><span class="pa-chip" :class="[classe(r.pre_avaliacao), { 'pa-com-motivo': motivo(r) }]" :title="dica(r)">{{ r.pre_avaliacao }}</span>
               <span class="pa-small pa-muted"> {{ dia(r.alterado_em) }}</span></td>
             <td v-else data-l="Encarregado"><div class="pa-small">{{ r.encarregado || '—' }}</div><span v-if="r.contacto" v-html="tel(r.contacto)"></span></td>
           </tr>
@@ -421,9 +421,12 @@ function createPreAvaliacoesApp() {
       // Motivo ao passar o rato: porque permanece (ou porque desistiu)
       const motivo = (r) => (r.pre_avaliacao === 'Permanece' ? r.motivo_permanencia
         : r.pre_avaliacao === 'Desistente' ? r.motivo_desistencia : '') || '';
+      // Texto ao passar o rato: o motivo, ou um aviso de que o catequista não o indicou
+      const dica = (r) => motivo(r) ? 'Motivo: ' + motivo(r)
+        : ['Permanece', 'Desistente'].includes(r.pre_avaliacao) ? 'Sem motivo indicado' : '';
 
       return { d, ano, loading, vista, busca, fase, turma, resultado, soIncompletas, carregar, t, turmasVis, linhasVis,
-               waLembrar, exportar, pct, dia, tel, classe, motivo, abertas, aberta, alternar, alunos, imprimir };
+               waLembrar, exportar, pct, dia, tel, classe, motivo, dica, abertas, aberta, alternar, alunos, imprimir };
     },
   });
 }

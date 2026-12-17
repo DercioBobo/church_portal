@@ -1066,10 +1066,30 @@ def atualizar_catecumeno(catecumeno_nome, row_name=None):
             }))
 
     if row_updates:
+        antes = frappe.db.get_value("Turma Catecumenos", row_name, ["idx"] + list(row_updates), as_dict=True) or {}
         frappe.db.set_value("Turma Catecumenos", row_name, row_updates)  # modified/modified_by = quem mexeu (rasto)
-        frappe.db.set_value("Turma", turma_name, "modified", frappe.utils.now(), update_modified=False)
+        frappe.db.set_value("Turma", turma_name, {"modified": frappe.utils.now(), "modified_by": frappe.session.user},
+                            update_modified=False)
+        _registar_versao_turma(turma_name, row_name, antes, row_updates)
 
     return {"success": True}
+
+
+def _registar_versao_turma(turma, row_name, antes, depois):
+    """Uma Version na Turma com o que mudou na linha, para aparecer na Actividade do formulário
+    (o frappe.db.set_value não cria versões, ao contrário do doc.save)."""
+    def _txt(v):
+        return "" if v in (None, 0, "") else str(v)
+
+    mudou = [[campo, antes.get(campo), novo] for campo, novo in depois.items()
+             if _txt(antes.get(campo)) != _txt(novo)]
+    if not mudou:
+        return
+    frappe.get_doc({
+        "doctype": "Version", "ref_doctype": "Turma", "docname": turma,
+        "data": frappe.as_json({"changed": [], "added": [], "removed": [],
+                                "row_changed": [["lista_catecumenos", antes.get("idx"), row_name, mudou]]}),
+    }).insert(ignore_permissions=True)
 
 
 def _registar_alteracao_catequista(catecumeno, catequista, antes, depois):

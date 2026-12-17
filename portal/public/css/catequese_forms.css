@@ -3,22 +3,22 @@
    Usa as variáveis de tema do Frappe para funcionar em modo claro e escuro. */
 
 .cq-form, .cq-resumo {
-  --cq-accent: #b8882e;          /* dourado */
-  --cq-accent-text: #8a6418;     /* texto dourado legível */
-  --cq-accent-soft: #fef9ec;     /* creme */
-  --cq-accent-line: #f0dca0;     /* bordas suaves */
-  --cq-ink: #3f3418;             /* texto escuro quente */
+  --cq-accent: #1a3a5c;          /* azul-marinho (timbre da paróquia) */
+  --cq-accent-text: #1a3a5c;
+  --cq-accent-soft: #f6f7f9;     /* cinza muito claro */
+  --cq-accent-line: var(--border-color, #e5e7eb);
+  --cq-ink: var(--text-color, #1f2937);
   --cq-ok: #16a34a;
   --cq-warn: #d97706;
   --cq-off: #64748b;
   --cq-erro: #dc2626;
 }
 [data-theme="dark"] .cq-form, [data-theme="dark"] .cq-resumo {
-  --cq-accent: #d4a843;
-  --cq-accent-text: #e8c464;
-  --cq-accent-soft: rgba(212, 168, 67, 0.12);
-  --cq-accent-line: rgba(212, 168, 67, 0.3);
-  --cq-ink: #f3e7c4;
+  --cq-accent: #a9c1dc;
+  --cq-accent-text: #a9c1dc;
+  --cq-accent-soft: rgba(255, 255, 255, 0.04);
+  --cq-accent-line: rgba(255, 255, 255, 0.12);
+  --cq-ink: var(--text-color);
 }
 
 /* ── Página: um só cartão branco com cantos suaves ───────────────────────── */
@@ -77,19 +77,18 @@
 .cq-form .form-section:has(.cq-resumo) .section-head { display: none; }
 .cq-form .frappe-control:has(> .cq-resumo), .cq-form .frappe-control:has(.cq-resumo) { margin-bottom: 0; }
 
-/* ── Resumo compacto: creme dourado, discreto ────────────────────────────── */
+/* ── Resumo compacto: cartão simples ────────────────────────────── */
 .cq-resumo {
   position: relative; overflow: hidden;
   border-radius: 12px; padding: 12px 16px 12px 20px; margin: 0; color: var(--cq-ink);
   border: 1px solid var(--cq-accent-line);
   background:
-    radial-gradient(circle at 100% 0%, rgba(232, 196, 100, 0.22), transparent 45%),
-    linear-gradient(135deg, #fffdf6 0%, var(--cq-accent-soft) 55%, #fcf1d6 100%);
+    var(--card-bg, #fff);
 }
-[data-theme="dark"] .cq-resumo { background: linear-gradient(135deg, rgba(212, 168, 67, 0.08), rgba(212, 168, 67, 0.16)); }
+[data-theme="dark"] .cq-resumo { background: var(--card-bg); }
 .cq-resumo::before {
   content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px;
-  background: linear-gradient(180deg, #e8c464, #b8882e);
+  background: transparent;
 }
 .cq-resumo a { color: var(--cq-accent-text); }
 .cq-resumo-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
@@ -165,7 +164,7 @@ a.cq-tel:hover, [data-cq-tel]:hover { text-decoration-style: solid; }
 .cq-timeline { position: relative; padding: 6px 4px 4px 30px; }
 .cq-timeline::before {
   content: ""; position: absolute; left: 11px; top: 8px; bottom: 8px; width: 2px; border-radius: 2px;
-  background: linear-gradient(180deg, #e8c464, var(--cq-accent) 60%, var(--cq-accent-line));
+  background: var(--border-color, #e5e7eb);
 }
 .cq-evento { position: relative; margin-bottom: 12px; }
 .cq-evento-ponto {

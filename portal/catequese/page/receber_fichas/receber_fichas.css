@@ -4,18 +4,18 @@
   --rf-text: var(--text-color, #1f2937);
   --rf-muted: var(--text-muted, #6b7280);
   --rf-border: var(--border-color, #e5e7eb);
-  --rf-gold: #b8882e;
-  --rf-gold-text: #8a6418;
-  --rf-gold-soft: #fef9ec;
-  --rf-gold-line: #f0dca0;
+  --rf-gold: #1a3a5c;
+  --rf-gold-text: #1a3a5c;
+  --rf-gold-soft: #f6f7f9;
+  --rf-gold-line: var(--border-color, #e5e7eb);
   font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", sans-serif;
   color: var(--rf-text);
   padding: 20px 24px 48px;
 }
 [data-theme="dark"] #rf-app {
-  --rf-gold-text: #e8c464;
-  --rf-gold-soft: rgba(212, 168, 67, 0.12);
-  --rf-gold-line: rgba(212, 168, 67, 0.3);
+  --rf-gold-text: #a9c1dc;
+  --rf-gold-soft: rgba(255, 255, 255, 0.04);
+  --rf-gold-line: rgba(255, 255, 255, 0.12);
 }
 #rf-app, #rf-app * { box-sizing: border-box; }
 #rf-app > * { max-width: 820px; margin-left: auto; margin-right: auto; }
@@ -36,13 +36,12 @@
   display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;
   padding: 16px 20px 16px 24px; border-radius: 14px; margin-bottom: 14px; border: 1px solid var(--rf-gold-line);
   background:
-    radial-gradient(circle at 100% 0%, rgba(232, 196, 100, 0.22), transparent 45%),
-    linear-gradient(135deg, #fffdf6 0%, var(--rf-gold-soft) 55%, #fcf1d6 100%);
+    var(--rf-card);
 }
-[data-theme="dark"] .rf-head { background: linear-gradient(135deg, rgba(212, 168, 67, 0.08), rgba(212, 168, 67, 0.16)); }
+[data-theme="dark"] .rf-head { background: var(--rf-card); }
 .rf-head::before {
   content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px;
-  background: linear-gradient(180deg, #e8c464, #b8882e);
+  background: transparent;
 }
 .rf-head h1 { margin: 0 0 2px; font-size: 1.35rem; font-weight: 800; color: var(--rf-text); }
 .rf-head .rf-muted { color: var(--rf-gold-text); }
@@ -50,8 +49,8 @@
 .rf-kpi b { font-size: 1.4rem; font-weight: 800; line-height: 1.15; }
 .rf-kpi b small { font-size: 0.85rem; color: var(--rf-muted); font-weight: 600; }
 .rf-kpi span { font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--rf-muted); }
-.rf-kpi i { display: block; height: 5px; border-radius: 3px; background: rgba(184, 136, 46, 0.15); overflow: hidden; margin-top: 4px; }
-.rf-kpi em { display: block; height: 100%; background: linear-gradient(90deg, #e8c464, #b8882e); }
+.rf-kpi i { display: block; height: 5px; border-radius: 3px; background: rgba(100, 116, 139, 0.15); overflow: hidden; margin-top: 4px; }
+.rf-kpi em { display: block; height: 100%; background: #64748b; }
 
 .rf-busca { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; }
 .rf-input {
@@ -64,7 +63,7 @@
   background: var(--rf-card); color: var(--rf-text); font-size: 0.82rem;
 }
 .rf-check { display: inline-flex; align-items: center; gap: 6px; font-size: 0.82rem; color: var(--rf-muted); margin: 0; }
-.rf-check input { accent-color: #b8882e; }
+.rf-check input { accent-color: #1a3a5c; }
 
 .rf-feito {
   display: flex; align-items: center; gap: 10px; padding: 10px 14px; margin-bottom: 10px; border-radius: 12px;
@@ -106,8 +105,8 @@ button.rf-chip { cursor: pointer; font-family: inherit; }
 }
 .rf-btn:hover { background: var(--rf-gold-soft); }
 .rf-btn:disabled { opacity: 0.6; cursor: default; }
-.rf-btn-ouro { background: linear-gradient(135deg, #c99a3a, #a8782a); border-color: #a8782a; color: #fff; }
-.rf-btn-ouro:hover { background: linear-gradient(135deg, #b8882e, #8a6418); color: #fff; }
+.rf-btn-ouro { background: #1f2937; border-color: #1f2937; color: #fff; }
+.rf-btn-ouro:hover { background: #111827; color: #fff; }
 
 .rf-sessao h3 {
   margin: 0; padding: 10px 14px; font-size: 0.72rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em;

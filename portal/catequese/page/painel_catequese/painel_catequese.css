@@ -5,8 +5,8 @@
   --pc-text: var(--text-color, #1f2937);
   --pc-muted: var(--text-muted, #6b7280);
   --pc-border: var(--border-color, #e5e7eb);
-  --pc-accent: #4f46e5;
-  --pc-accent-soft: rgba(79, 70, 229, 0.1);
+  --pc-accent: #1a3a5c;
+  --pc-accent-soft: rgba(26, 58, 92, 0.08);
   font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", sans-serif;
   color: var(--pc-text);
   background: var(--pc-bg);
@@ -29,21 +29,18 @@
 /* ── Hero ────────────────────────────────────────────────────────────────── */
 .pc-hero {
   display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap;
-  padding: 26px 28px; border-radius: 18px; color: #fff;
-  background:
-    radial-gradient(circle at 85% 20%, rgba(255, 255, 255, 0.18), transparent 45%),
-    linear-gradient(135deg, #312e81 0%, #4f46e5 55%, #7c3aed 100%);
-  box-shadow: 0 10px 30px -12px rgba(79, 70, 229, 0.55);
+  padding: 20px 24px; border-radius: 14px; color: var(--pc-text);
+  background: var(--pc-card); border: 1px solid var(--pc-border);
 }
 .pc-hello { margin: 0 0 4px; font-size: 0.9rem; opacity: 0.85; }
-.pc-hero h1 { margin: 0; font-size: 1.9rem; font-weight: 800; letter-spacing: -0.02em; color: #fff; }
+.pc-hero h1 { margin: 0; font-size: 1.9rem; font-weight: 800; letter-spacing: -0.02em; color: var(--pc-text); }
 .pc-sub { margin: 4px 0 0; font-size: 0.85rem; opacity: 0.8; }
 #pc-app .pc-year {
   display: flex; flex-direction: column; align-items: center; padding: 10px 18px; border-radius: 14px;
-  background: rgba(255, 255, 255, 0.15); border: 1px solid rgba(255, 255, 255, 0.25); color: #fff;
+  background: var(--pc-card); border: 1px solid var(--pc-border); color: var(--pc-text);
   transition: background 0.15s;
 }
-#pc-app .pc-year:hover { background: rgba(255, 255, 255, 0.25); }
+#pc-app .pc-year:hover { border-color: var(--pc-accent); }
 .pc-year small { font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.06em; opacity: 0.85; }
 .pc-year b { font-size: 1.5rem; font-weight: 800; line-height: 1.1; }
 
@@ -70,7 +67,7 @@
   background: var(--pc-card); border: 1px solid var(--pc-border);
   transition: border-color 0.15s, box-shadow 0.15s, transform 0.15s;
 }
-.pc-card:hover { border-color: var(--pc-accent); box-shadow: 0 8px 24px -14px rgba(79, 70, 229, 0.6); transform: translateY(-2px); }
+.pc-card:hover { border-color: var(--pc-accent); box-shadow: 0 8px 24px -14px rgba(15, 23, 42, 0.25); transform: translateY(-2px); }
 .pc-icon {
   flex-shrink: 0; width: 46px; height: 46px; border-radius: 12px; font-size: 1.4rem;
   display: flex; align-items: center; justify-content: center; background: var(--pc-accent-soft);

@@ -5,8 +5,8 @@
   --qd-text: var(--text-color, #1f2937);
   --qd-muted: var(--text-muted, #6b7280);
   --qd-border: var(--border-color, #e5e7eb);
-  --qd-accent: #4f46e5;
-  --qd-accent-soft: rgba(79, 70, 229, 0.1);
+  --qd-accent: #1a3a5c;
+  --qd-accent-soft: rgba(26, 58, 92, 0.06);
   --qd-warn: #dc2626;
   --qd-ok: #16a34a;
   font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", sans-serif;
