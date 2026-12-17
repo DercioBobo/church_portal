@@ -111,9 +111,10 @@ frappe.pages['painel-catequese'].on_page_load = function (wrapper) {
 
     const porHref = Object.fromEntries(areas.flatMap((a) => a.itens).map((e) => [e.href, e]));
     const recentes = ler('pc-recentes', []).map((h) => porHref[h]).filter(Boolean).slice(0, 8);
-    $c.html((recentes.length ? `<section class="pc-sec"><h2>${__('Recentes')}</h2>${grelha(recentes)}</section>` : '')
-      + areas.map((a) => `<section class="pc-sec"><h2>${esc(a.nome)}</h2>${grelha(a.itens)}</section>`).join('')
-      || `<p class="pc-vazio">${__('Não tem acesso a nenhuma página da catequese.')}</p>`);
+    // "Tudo": os recentes numa faixa em cima, depois todos os ícones juntos (sem títulos por área)
+    const todos = areas.flatMap((a) => a.itens);
+    $c.html((recentes.length ? `<section class="pc-recentes"><h2>${__('Recentes')}</h2>${grelha(recentes)}</section>` : '')
+      + (todos.length ? grelha(todos) : `<p class="pc-vazio">${__('Não tem acesso a nenhuma página da catequese.')}</p>`));
   }
 
   function ligar() {
