@@ -22,6 +22,23 @@ def get_dados(ano=None):
     return dados(ano)
 
 
+@frappe.whitelist()
+def exportar_xlsx(linhas, nome="pauta"):
+    """Devolve as linhas que a página mostra (a 1ª é o cabeçalho) como ficheiro Excel (.xlsx)."""
+    import json
+    import re
+
+    from frappe.utils.xlsxutils import make_xlsx
+
+    frappe.has_permission("Turma", "read", throw=True)
+    dados = json.loads(linhas) if isinstance(linhas, str) else linhas
+    nome = re.sub(r"[^\w\-]+", "-", str(nome or "pauta")).strip("-") or "pauta"
+    xlsx = make_xlsx(dados, "Pauta")
+    frappe.response["filename"] = f"{nome}.xlsx"
+    frappe.response["filecontent"] = xlsx.getvalue()
+    frappe.response["type"] = "binary"
+
+
 TIMBRE = "PNSA Assuncao Only"
 
 

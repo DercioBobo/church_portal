@@ -47,7 +47,7 @@ function createPreAvaliacoesApp() {
         <option v-for="a in d.anos || []" :key="a" :value="a">{{ a }}</option>
       </select>
       <button class="pa-btn" @click="imprimir" :disabled="!d.turmas">🖨 Imprimir</button>
-      <button class="pa-btn" @click="exportar">⬇ Excel (CSV)</button>
+      <button class="pa-btn" @click="exportar">⬇ Excel</button>
       <button class="pa-btn" @click="carregar" :disabled="loading">↻</button>
     </div>
   </div>
@@ -195,8 +195,9 @@ function createPreAvaliacoesApp() {
         '': true,
         completas: !x.falta,
         incompletas: x.falta > 0,
-        quase: x.falta > 0 && x.falta <= 5,
-        muitas: x.falta > 5,
+        // "Faltam…": só turmas já começadas (pelo menos um marcado); as outras estão em "Ainda não começaram"
+        quase: x.falta > 0 && x.falta <= 5 && x.avaliados > 0,
+        muitas: x.falta > 5 && x.avaliados > 0,
         nada: x.esperados > 0 && !x.avaliados,
       }[e]);
 
@@ -249,18 +250,22 @@ function createPreAvaliacoesApp() {
           fields: [
             { fieldname: 'modelo', fieldtype: 'Select', label: __('Modelo'), reqd: 1, default: 'Vitrine',
               options: [{ value: 'Vitrine', label: __('Para afixar na vitrine (público)') },
-                        { value: 'Trabalho', label: __('Lista de trabalho (coordenação)') }] },
+                        { value: 'Trabalho', label: __('Lista de trabalho (coordenação)') },
+                        { value: 'Resumo', label: __('Lista de turmas (resumo do que falta)') }] },
             { fieldname: 'timbre', fieldtype: 'Check', label: __('Mostrar o papel timbrado'), default: 1 },
-            { fieldname: 'renovacao', fieldtype: 'Check', label: __('Mostrar a renovação'), default: 1 },
+            { fieldname: 'renovacao', fieldtype: 'Check', label: __('Mostrar a renovação'), default: 1,
+              depends_on: "eval:doc.modelo!='Resumo'" },
             { fieldname: 'desistentes', fieldtype: 'Check', label: __('Mostrar os desistentes'), default: 1,
               depends_on: "eval:doc.modelo=='Vitrine'" },
             { fieldname: 'encarregado', fieldtype: 'Check', label: __('Mostrar encarregado e contacto'), default: 0,
               depends_on: "eval:doc.modelo=='Trabalho'" },
             { fieldname: 'so_falta', fieldtype: 'Check', label: __('Só os catecúmenos sem resultado'), default: 0,
               depends_on: "eval:doc.modelo=='Trabalho'" },
+            { fieldname: 'contactos', fieldtype: 'Check', label: __('Mostrar o contacto dos catequistas'), default: 1,
+              depends_on: "eval:doc.modelo=='Resumo'" },
           ],
           primary_action_label: __('Imprimir'),
-          primary_action(v) { dlg.hide(); abrirFolhas(v); },
+          primary_action(v) { dlg.hide(); (v.modelo === 'Resumo' ? abrirResumo : abrirFolhas)(v); },
         });
         dlg.show();
       }
@@ -272,6 +277,101 @@ function createPreAvaliacoesApp() {
           timbrePedido = frappe.xcall('portal.catequese.page.pauta.pauta.get_timbre').catch(() => null);
         }
         return timbrePedido;
+      }
+
+      // Lista de turmas: uma linha por turma (as do filtro actual), com o que falta marcar
+      async function abrirResumo(o) {
+        const w = window.open('', '_blank');
+        if (!w) { frappe.msgprint(__('O navegador bloqueou a janela de impressão. Permita pop-ups para este site.')); return; }
+        w.document.write('<p style="font-family:sans-serif;padding:20px">A preparar a impressão…</p>');
+
+        const e = frappe.utils.escape_html;
+        const ls = turmasVis.value;
+        if (!ls.length) { w.close(); frappe.msgprint(__('Nenhuma turma com estes filtros.')); return; }
+        const cabecalho = !o.timbre ? '' : (await timbre()) || `<div class="timbre-texto">${e('PNSA Assunção')}</div>`;
+        const ano = String(d.value.ano);
+        const hoje = frappe.datetime.str_to_user(frappe.datetime.get_today());
+
+        // o que está filtrado, para quem lê a folha saber o que está a ver
+        const filtro = [fase.value, estado.value ? ESTADOS.find((x) => x.id === estado.value).rotulo : '',
+          busca.value.trim() ? `"${busca.value.trim()}"` : ''].filter(Boolean).map(e).join(' · ');
+
+        const catequistas = (x) => [[x.catequista, x.contacto], [x.catequista_adj, x.contacto_adj]]
+          .filter(([n]) => n)
+          .map(([n, c]) => `${e(n)}${o.contactos && c ? ` <span class="tel">${e(c)}</span>` : ''}`).join('<br>');
+        const soma = (k) => ls.reduce((s, x) => s + (+x[k] || 0), 0);
+        const tot = { esperados: soma('esperados'), avaliados: soma('avaliados'), falta: soma('falta'),
+          Transita: soma('Transita'), Permanece: soma('Permanece'), Desistente: soma('Desistente') };
+
+        const linhas = ls.map((x, i) => `<tr>
+          <td class="n">${i + 1}</td>
+          <td class="turma">${e(x.name)}</td>
+          <td>${catequistas(x) || '<span class="cinza">—</span>'}</td>
+          <td class="num">${x.avaliados}<span class="cinza">/${x.esperados}</span></td>
+          <td class="num ${x.falta ? (x.avaliados ? 'falta' : 'falta nada') : 'ok'}">${x.falta ? x.falta : '✓'}</td>
+          <td class="num t">${x.Transita || '–'}</td><td class="num p">${x.Permanece || '–'}</td><td class="num d">${x.Desistente || '–'}</td>
+          <td class="num cinza">${x.ultima ? e(frappe.datetime.str_to_user(String(x.ultima).split(' ')[0])) : '—'}</td>
+        </tr>`).join('');
+
+        w.document.open();
+        w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8">
+          <base href="${e(location.origin)}/">
+          <title>Pauta ${e(ano)} — turmas</title>
+          <style>
+            @page { size: A4 portrait; margin: 12mm 10mm; }
+            :root { --azul: #1a3a5c; --linha: #e3e6ea; --suave: #f6f7f9; --cinza: #8a919a; }
+            * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+            body { font-family: "Segoe UI", Arial, Helvetica, sans-serif; color: #1d232b; margin: 0; font-size: 11.5px; }
+            .timbre { margin-bottom: 5mm; } .timbre img { max-width: 100%; height: auto; }
+            .timbre-texto { text-align: center; font-family: Georgia, serif; font-size: 20px; font-weight: bold; color: var(--azul);
+                            border-bottom: 2px solid #c8a84b; padding-bottom: 3mm; }
+            .titulo { display: flex; justify-content: space-between; align-items: flex-end; gap: 6mm; margin-bottom: 4mm; }
+            .kicker { font-size: 9px; font-weight: 700; letter-spacing: 0.18em; text-transform: uppercase; color: #8a6d1f; }
+            h1 { font-size: 19px; margin: 1mm 0 0; color: var(--azul); }
+            .filtro { font-size: 11px; color: var(--cinza); margin-top: 1mm; }
+            .resumo { text-align: right; font-size: 11px; color: var(--cinza); white-space: nowrap; }
+            .resumo b { font-size: 17px; color: var(--azul); }
+            table { width: 100%; border-collapse: collapse; }
+            thead { display: table-header-group; }   /* o cabeçalho repete-se em cada página */
+            tr { page-break-inside: avoid; break-inside: avoid; }
+            th { font-size: 8.5px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--azul);
+                 text-align: left; padding: 0 6px 5px; border-bottom: 2px solid var(--azul); }
+            td { padding: 5px 6px; border-bottom: 1px solid var(--linha); vertical-align: top; line-height: 1.3; }
+            tbody tr:nth-child(even) td { background: var(--suave); }
+            tfoot td { border-top: 2px solid var(--azul); border-bottom: 0; font-weight: 700; background: none !important; }
+            th.num, td.num { text-align: center; white-space: nowrap; }
+            td.n { color: var(--cinza); text-align: right; width: 2.2em; }
+            td.turma { font-weight: 600; }
+            .tel { color: var(--cinza); font-size: 10.5px; white-space: nowrap; }
+            .cinza { color: var(--cinza); font-weight: 400; }
+            td.falta { font-weight: 700; color: #9a5b12; }
+            td.falta.nada { color: #9b3b3b; }
+            td.ok { color: #3f8f5a; font-weight: 700; }
+            td.t { color: #3f8f5a; } td.p { color: #8a6d1f; } td.d { color: var(--cinza); }
+            .rodape { margin-top: 4mm; font-size: 9.5px; color: var(--cinza); }
+            @media screen { body { max-width: 190mm; margin: 10mm auto; } }
+          </style></head><body>
+          ${cabecalho ? `<header class="timbre">${cabecalho}</header>` : ''}
+          <div class="titulo">
+            <div>
+              <div class="kicker">Pauta · Ano lectivo ${e(ano)}</div>
+              <h1>Ponto da situação por turma</h1>
+              ${filtro ? `<div class="filtro">Filtro: ${filtro}</div>` : ''}
+            </div>
+            <div class="resumo"><b>${tot.avaliados}</b> / ${tot.esperados} avaliados<br>faltam <b>${tot.falta}</b> em ${ls.length} turma(s)</div>
+          </div>
+          <table>
+            <thead><tr><th></th><th>Turma</th><th>Catequistas</th><th class="num">Avaliados</th><th class="num">Faltam</th>
+              <th class="num">Trans.</th><th class="num">Perm.</th><th class="num">Desist.</th><th class="num">Última</th></tr></thead>
+            <tbody>${linhas}</tbody>
+            <tfoot><tr><td></td><td>Total</td><td></td>
+              <td class="num">${tot.avaliados}<span class="cinza">/${tot.esperados}</span></td><td class="num">${tot.falta}</td>
+              <td class="num">${tot.Transita}</td><td class="num">${tot.Permanece}</td><td class="num">${tot.Desistente}</td><td></td></tr></tfoot>
+          </table>
+          <p class="rodape">Impresso em ${e(hoje)} · "Última" = a última vez que o catequista marcou algum resultado na turma.</p>
+          <script>window.onload = function () { window.print(); };<\/script>
+          </body></html>`);
+        w.document.close();
       }
 
       async function abrirFolhas(o) {
@@ -418,8 +518,8 @@ function createPreAvaliacoesApp() {
         return `https://wa.me/${num}?text=${encodeURIComponent(texto)}`;
       }
 
+      // Excel (.xlsx): a página junta as linhas (com os filtros) e o servidor faz o ficheiro
       function exportar() {
-        const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
         let linhas;
         if (vista.value === 'turmas') {
           linhas = [['Turma', 'Fase', 'Catequista', 'Contacto', 'Esperados', 'Avaliados', 'Faltam', 'Transita', 'Permanece', 'Desistente', 'Apuramento']]
@@ -429,12 +529,12 @@ function createPreAvaliacoesApp() {
           linhas = [['Catecúmeno', 'Turma', 'Fase', 'Catequista', 'Resultado', 'Encarregado', 'Contacto']]
             .concat(linhasVis.value.map((r) => [r.catecumeno, r.turma, r.fase, r.catequista, r.pre_avaliacao, r.encarregado, r.contacto]));
         }
-        const csv = '﻿' + linhas.map((l) => l.map(esc).join(';')).join('\r\n');
-        const a = document.createElement('a');
-        a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
-        a.download = `pauta-${d.value.ano}-${vista.value}.csv`;
-        a.click();
-        setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+        const nomes = { turmas: 'turmas', por: 'por-avaliar', aval: 'avaliados' };
+        open_url_post('/api/method/portal.catequese.page.pauta.pauta.exportar_xlsx', {
+          linhas: JSON.stringify(linhas.map((l) => l.map((v) => (v == null ? '' : v)))),
+          nome: `pauta-${d.value.ano}-${nomes[vista.value] || vista.value}`,
+          csrf_token: frappe.csrf_token,
+        });
       }
 
       const pct = (a, b) => (b ? Math.min(100, Math.round((a / b) * 100)) : 0);
