@@ -10,7 +10,7 @@
  "is_hidden": 0,
  "label": "Painel",
  "links": [],
- "modified": "2026-12-18 12:00:00.000000",
+ "modified": "2026-12-18 15:00:00.000000",
  "modified_by": "Administrator",
  "module": "Catequese",
  "name": "Painel",
@@ -39,5 +39,8 @@
    "type": "Page"
   }
  ],
- "title": "Painel"
+ "title": "Painel",
+ "type": "Link",
+ "link_type": "Page",
+ "link_to": "painel-catequese"
 }

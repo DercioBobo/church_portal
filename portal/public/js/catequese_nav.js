@@ -51,6 +51,17 @@
     return true;
   }
 
+  // Clique no "Painel" da barra lateral (ou em qualquer link para /app/painel): vai directo ao painel
+  document.addEventListener('click', (ev) => {
+    const a = ev.target.closest && ev.target.closest('a[href]');
+    if (!a || ev.ctrlKey || ev.metaKey || ev.shiftKey) return;
+    const href = (a.getAttribute('href') || '').replace(window.location.origin, '').replace(/\/+$/, '').toLowerCase();
+    if (href !== '/app/painel') return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    frappe.set_route(PAINEL);
+  }, true);
+
   $(document).on('page-change', () => { if (!workspacePainel()) tentar(8); });
   $(() => {
     if (!workspacePainel()) tentar(8);
