@@ -46,7 +46,7 @@ function createPreAvaliacoesApp() {
       <select class="pa-select" v-model="ano" @change="carregar">
         <option v-for="a in d.anos || []" :key="a" :value="a">{{ a }}</option>
       </select>
-      <button class="pa-btn" @click="imprimir" :disabled="!d.turmas">🖨 Imprimir</button>
+      <button class="pa-btn" @click="imprimir()" :disabled="!d.turmas">🖨 Imprimir</button>
       <button class="pa-btn" @click="exportar">⬇ Excel</button>
       <button class="pa-btn" @click="carregar" :disabled="loading">↻</button>
     </div>
@@ -125,6 +125,7 @@ function createPreAvaliacoesApp() {
                   <span class="pa-chip d" title="Desistentes">D {{ x.Desistente }}</span>
                 </td>
                 <td class="pa-acc">
+                  <button class="pa-btn" @click="imprimir(x.name)" title="Imprimir a pauta só desta turma">🖨</button>
                   <a v-if="x.apuramento" class="pa-chip ok" :href="'/app/apuramento-de-turmas/' + encodeURIComponent(x.apuramento)">apurada</a>
                   <span v-else-if="!x.falta" class="pa-chip ok">completa</span>
                   <a v-else-if="waLembrar(x)" class="pa-btn" :href="waLembrar(x)" target="_blank"
@@ -242,16 +243,22 @@ function createPreAvaliacoesApp() {
         return m;
       });
 
-      // Vista de impressão: uma página A4 por turma (as turmas do filtro actual), no papel timbrado da paróquia
-      function imprimir() {
+      // Vista de impressão: uma página A4 por turma (as turmas do filtro actual, ou só uma), no papel timbrado da paróquia
+      function imprimir(so) {
         timbre();  // vai buscando o papel timbrado enquanto o diálogo está aberto
+        const nomes = turmasVis.value.map((x) => x.name);
+        if (so && !nomes.includes(so)) nomes.unshift(so);
         const dlg = new frappe.ui.Dialog({
-          title: __('Imprimir a pauta'),
+          title: so ? __('Imprimir a pauta — {0}', [so]) : __('Imprimir a pauta'),
           fields: [
             { fieldname: 'modelo', fieldtype: 'Select', label: __('Modelo'), reqd: 1, default: 'Vitrine',
               options: [{ value: 'Vitrine', label: __('Para afixar na vitrine (público)') },
-                        { value: 'Trabalho', label: __('Lista de trabalho (coordenação)') },
-                        { value: 'Resumo', label: __('Lista de turmas (resumo do que falta)') }] },
+                        { value: 'Trabalho', label: __('Lista de trabalho (coordenação)') }]
+                .concat(so ? [] : [{ value: 'Resumo', label: __('Lista de turmas (resumo do que falta)') }]) },
+            { fieldname: 'turma', fieldtype: 'Select', label: __('Turma'), default: so || '',
+              options: [{ value: '', label: __('Todas as turmas do filtro ({0})', [turmasVis.value.length]) }]
+                .concat(nomes.map((n) => ({ value: n, label: n }))),
+              depends_on: "eval:doc.modelo!='Resumo'" },
             { fieldname: 'timbre', fieldtype: 'Check', label: __('Mostrar o papel timbrado'), default: 1 },
             { fieldname: 'renovacao', fieldtype: 'Check', label: __('Mostrar a renovação'), default: 1,
               depends_on: "eval:doc.modelo!='Resumo'" },
@@ -385,7 +392,7 @@ function createPreAvaliacoesApp() {
           .concat(o.renovacao ? [['renov', 'Renov.']] : [], larga ? [['enc', 'Encarregado'], ['tel', 'Contacto']] : []);
         const renov = (v) => (v === 'Sim' ? '<span class="sim">✓</span>' : v === 'Isento' ? '<span class="isento">isento</span>' : '<span class="nao">–</span>');
         const CLASSE = { Transita: 't', Permanece: 'p', Desistente: 'd' };
-        const resultado = (v) => (v ? `<span class="r-${CLASSE[v]}">${e(v)}</span>` : '<span class="r-falta">-</span>');
+        const resultado = (v) => (v ? `<span class="r-${CLASSE[v]}">${e(v)}</span>` : '<span class="r-falta"></span>');  // linha em branco para escrever à mão
 
         const tabela = (ls, inicio) => `<table>
           <colgroup>${cols.map(([c]) => `<col class="c-${c}">`).join('')}</colgroup>
@@ -398,7 +405,8 @@ function createPreAvaliacoesApp() {
             ${larga ? `<td class="enc">${e(r.encarregado || '')}</td><td class="tel">${e(r.contacto || '')}</td>` : ''}
           </tr>`).join('')}</tbody></table>`;
 
-        const paginas = turmasVis.value.map((x) => {
+        const turmas = o.turma ? (d.value.turmas || []).filter((x) => x.name === o.turma) : turmasVis.value;
+        const paginas = turmas.map((x) => {
           const ls = (alunos.value[x.name] || []).filter((r) => (vitrine
             ? o.desistentes || r.pre_avaliacao !== 'Desistente'
             : !o.so_falta || !r.pre_avaliacao));
@@ -427,7 +435,7 @@ function createPreAvaliacoesApp() {
         w.document.open();
         w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8">
           <base href="${e(location.origin)}/">
-          <title>Pauta ${e(ano)}</title>
+          <title>Pauta ${e(ano)}${o.turma ? ` — ${e(o.turma)}` : ''}</title>
           <style>
             @page { size: A4 portrait; margin: 10mm; }
             :root { --azul: #1a3a5c; --ouro: #c8a84b; --ouro-esc: #8a6d1f; --linha: #e3e6ea; --suave: #f6f7f9; --cinza: #8a919a; }
@@ -464,7 +472,7 @@ function createPreAvaliacoesApp() {
             .r-t { font-weight: 700; color: #3f8f5a; }
             .r-p { font-weight: 700; color: var(--ouro-esc); }
             .r-d { color: var(--cinza); }
-            .r-falta { color: var(--cinza); }
+            .r-falta { display: inline-block; width: 85%; height: 1.1em; vertical-align: bottom; border-bottom: 1px solid #555; }
             .sim { color: var(--azul); font-weight: 700; } .nao, .isento { color: var(--cinza); }
             .isento { font-size: 0.85em; }
             @media screen {

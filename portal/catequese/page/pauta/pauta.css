@@ -117,7 +117,8 @@
 .pa-table tbody tr:hover td { background: rgba(15, 23, 42, 0.025); }
 .pa-table .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .pa-nome { font-weight: 700; color: var(--pa-text) !important; }
-.pa-acc { text-align: right; white-space: nowrap; width: 120px; }
+.pa-acc { text-align: right; white-space: nowrap; width: 160px; }
+.pa-acc > * + * { margin-left: 6px; }
 .pa-falta { color: #c2410c; }
 .pa-prog { display: flex; align-items: center; gap: 8px; }
 .pa-prog i { display: inline-block; width: 90px; height: 6px; border-radius: 3px; background: rgba(100, 116, 139, 0.15); overflow: hidden; }
@@ -151,9 +152,11 @@
   .pa-table td.pa-c-titulo, .pa-table td[data-l="Catecúmeno"] { padding-left: 0; padding-bottom: 4px; padding-right: 34px; }
   .pa-table td.pa-c-titulo::before, .pa-table td[data-l="Catecúmeno"]::before { display: none; }
   .pa-nome { font-size: 0.95rem; }
-  .pa-acc { width: 100%; text-align: left; padding-top: 6px !important; }
+  .pa-acc { width: 100%; text-align: left; padding-top: 6px !important; display: flex !important; gap: 6px; align-items: center; }
+  .pa-acc > * + * { margin-left: 0; }
   .pa-acc:empty { display: none; }
-  .pa-acc .pa-btn { width: 100%; height: 38px; justify-content: center; }
+  .pa-acc .pa-btn { flex: 1; height: 38px; justify-content: center; }
+  .pa-acc .pa-btn:first-child { flex: 0 0 46px; }
   .pa-prog i { flex: 1; }
 }
 
