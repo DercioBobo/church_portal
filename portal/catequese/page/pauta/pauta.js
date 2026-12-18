@@ -300,8 +300,7 @@ function createPreAvaliacoesApp() {
           .filter(([n]) => n)
           .map(([n, c]) => `${e(n)}${o.contactos && c ? ` <span class="tel">${e(c)}</span>` : ''}`).join('<br>');
         const soma = (k) => ls.reduce((s, x) => s + (+x[k] || 0), 0);
-        const tot = { esperados: soma('esperados'), avaliados: soma('avaliados'), falta: soma('falta'),
-          Transita: soma('Transita'), Permanece: soma('Permanece'), Desistente: soma('Desistente') };
+        const tot = { esperados: soma('esperados'), avaliados: soma('avaliados'), falta: soma('falta') };
 
         const linhas = ls.map((x, i) => `<tr>
           <td class="n">${i + 1}</td>
@@ -309,8 +308,6 @@ function createPreAvaliacoesApp() {
           <td>${catequistas(x) || '<span class="cinza">—</span>'}</td>
           <td class="num">${x.avaliados}<span class="cinza">/${x.esperados}</span></td>
           <td class="num ${x.falta ? (x.avaliados ? 'falta' : 'falta nada') : 'ok'}">${x.falta ? x.falta : '✓'}</td>
-          <td class="num t">${x.Transita || '–'}</td><td class="num p">${x.Permanece || '–'}</td><td class="num d">${x.Desistente || '–'}</td>
-          <td class="num cinza">${x.ultima ? e(frappe.datetime.str_to_user(String(x.ultima).split(' ')[0])) : '—'}</td>
         </tr>`).join('');
 
         w.document.open();
@@ -347,7 +344,6 @@ function createPreAvaliacoesApp() {
             td.falta { font-weight: 700; color: #9a5b12; }
             td.falta.nada { color: #9b3b3b; }
             td.ok { color: #3f8f5a; font-weight: 700; }
-            td.t { color: #3f8f5a; } td.p { color: #8a6d1f; } td.d { color: var(--cinza); }
             .rodape { margin-top: 4mm; font-size: 9.5px; color: var(--cinza); }
             @media screen { body { max-width: 190mm; margin: 10mm auto; } }
           </style></head><body>
@@ -361,14 +357,12 @@ function createPreAvaliacoesApp() {
             <div class="resumo"><b>${tot.avaliados}</b> / ${tot.esperados} avaliados<br>faltam <b>${tot.falta}</b> em ${ls.length} turma(s)</div>
           </div>
           <table>
-            <thead><tr><th></th><th>Turma</th><th>Catequistas</th><th class="num">Avaliados</th><th class="num">Faltam</th>
-              <th class="num">Trans.</th><th class="num">Perm.</th><th class="num">Desist.</th><th class="num">Última</th></tr></thead>
+            <thead><tr><th></th><th>Turma</th><th>Catequistas</th><th class="num">Avaliados</th><th class="num">Faltam</th></tr></thead>
             <tbody>${linhas}</tbody>
             <tfoot><tr><td></td><td>Total</td><td></td>
-              <td class="num">${tot.avaliados}<span class="cinza">/${tot.esperados}</span></td><td class="num">${tot.falta}</td>
-              <td class="num">${tot.Transita}</td><td class="num">${tot.Permanece}</td><td class="num">${tot.Desistente}</td><td></td></tr></tfoot>
+              <td class="num">${tot.avaliados}<span class="cinza">/${tot.esperados}</span></td><td class="num">${tot.falta}</td></tr></tfoot>
           </table>
-          <p class="rodape">Impresso em ${e(hoje)} · "Última" = a última vez que o catequista marcou algum resultado na turma.</p>
+          <p class="rodape">Impresso em ${e(hoje)}</p>
           <script>window.onload = function () { window.print(); };<\/script>
           </body></html>`);
         w.document.close();
