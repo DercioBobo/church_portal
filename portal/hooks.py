@@ -47,10 +47,24 @@ override_whitelisted_methods = {
 # Ano lectivo actual e definições principais disponíveis no browser (frappe.boot.catequese)
 boot_session = "portal.catequese.utils.boot_session"
 
+# Os ficheiros levam "?v=<hash do conteúdo>": quando mudam, o URL muda e o browser vai buscar
+# a versão nova (sem isto ficava com a cópia antiga em cache). Recalculado a cada migrate/clear-cache.
+def _versionado(caminho):
+    import hashlib
+    import os
+
+    try:
+        with open(os.path.join(os.path.dirname(__file__), "public", caminho), "rb") as f:
+            v = hashlib.md5(f.read()).hexdigest()[:10]
+    except OSError:
+        v = app_version
+    return f"/assets/portal/{caminho}?v={v}"
+
+
 # Link "← Painel" em todas as páginas da app (Painel da Catequese: /app/painel-catequese)
-app_include_js = ["/assets/portal/js/catequese_nav.js", "/assets/portal/js/catequese_forms.js"]
+app_include_js = [_versionado("js/catequese_nav.js"), _versionado("js/catequese_forms.js")]
 # Tema próprio dos formulários da catequese (activado por cq.estilizar(frm) em cada DocType)
-app_include_css = ["/assets/portal/css/catequese_forms.css"]
+app_include_css = [_versionado("css/catequese_forms.css")]
 
 # ── Scheduler ──────────────────────────────────────────────────────────────────
 # (vindo da antiga app pnsa_app)
