@@ -35,6 +35,20 @@
     if (adicionarLink() === false && n > 0) setTimeout(() => tentar(n - 1), 250);
   }
 
-  $(document).on('page-change', () => tentar(8));
-  $(() => tentar(8));
+  // O workspace "Painel" (na barra lateral) abre o Painel da Catequese.
+  // replaceState: o "voltar" do browser não regressa ao workspace (senão voltava a saltar para aqui).
+  function workspacePainel() {
+    const route = frappe.get_route && frappe.get_route();
+    if (!route || route[0] !== 'Workspaces' || String(route[1] || '').toLowerCase() !== 'painel') return false;
+    if (frappe.router && typeof frappe.router.route === 'function') {
+      window.history.replaceState(null, null, `/app/${PAINEL}`);
+      frappe.router.route();
+    } else {
+      frappe.set_route(PAINEL);
+    }
+    return true;
+  }
+
+  $(document).on('page-change', () => { if (!workspacePainel()) tentar(8); });
+  $(() => { if (!workspacePainel()) tentar(8); });
 })();
