@@ -186,6 +186,7 @@ function createPreAvaliacoesApp() {
       const estado = ref('');
       const ESTADOS = [
         { id: '', rotulo: 'Todas as turmas' },
+        { id: 'comecadas', rotulo: 'Já começaram (pelo menos um)' },
         { id: 'completas', rotulo: 'Completas' },
         { id: 'incompletas', rotulo: 'Incompletas (todas)' },
         { id: 'quase', rotulo: 'Faltam até 5' },
@@ -194,6 +195,7 @@ function createPreAvaliacoesApp() {
       ];
       const noEstado = (x, e) => ({
         '': true,
+        comecadas: x.avaliados > 0,
         completas: !x.falta,
         incompletas: x.falta > 0,
         // "Faltam…": só turmas já começadas (pelo menos um marcado); as outras estão em "Ainda não começaram"
