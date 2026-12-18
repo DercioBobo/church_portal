@@ -38,8 +38,10 @@
   // O workspace "Painel" (na barra lateral) abre o Painel da Catequese.
   // replaceState: o "voltar" do browser não regressa ao workspace (senão voltava a saltar para aqui).
   function workspacePainel() {
-    const route = frappe.get_route && frappe.get_route();
-    if (!route || route[0] !== 'Workspaces' || String(route[1] || '').toLowerCase() !== 'painel') return false;
+    const route = (frappe.get_route && frappe.get_route()) || [];
+    const noWorkspace = (route[0] === 'Workspaces' && String(route[1] || '').toLowerCase() === 'painel')
+      || window.location.pathname.replace(/\/+$/, '').toLowerCase() === '/app/painel';
+    if (!noWorkspace) return false;
     if (frappe.router && typeof frappe.router.route === 'function') {
       window.history.replaceState(null, null, `/app/${PAINEL}`);
       frappe.router.route();
@@ -50,5 +52,12 @@
   }
 
   $(document).on('page-change', () => { if (!workspacePainel()) tentar(8); });
-  $(() => { if (!workspacePainel()) tentar(8); });
+  $(() => {
+    if (!workspacePainel()) tentar(8);
+    // De um workspace para outro o Frappe fica na mesma página ("Workspaces") e não dispara
+    // o page-change; o "change" do router dispara em todas as mudanças de rota
+    if (frappe.router && typeof frappe.router.on === 'function') {
+      frappe.router.on('change', () => setTimeout(workspacePainel, 0));
+    }
+  });
 })();
