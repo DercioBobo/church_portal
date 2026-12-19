@@ -90,6 +90,14 @@ frappe.ui.form.on('Catecumeno', {
         if (!frm.doc.turma && ['Pendente', 'Activo'].includes(frm.doc.status)) {
             frm.add_custom_button(__('Alocar Turma'), () => alocar_turma(frm), __('Acções'));
         }
+        // Com turma: a turma só muda pela Troca de Turma (assim sai da lista da turma antiga e entra na nova)
+        const comTurma = !!frm.doc.turma;
+        frm.set_df_property('turma', 'read_only', comTurma ? 1 : 0);
+        frm.set_df_property('turma', 'description', comTurma ? __('Para mudar de turma use "Acções → Trocar de Turma".') : '');
+        if (comTurma && ['Pendente', 'Activo'].includes(frm.doc.status)) {
+            frm.add_custom_button(__('Trocar de Turma'),
+                () => frappe.new_doc('Troca de Turma', { catecumeno: frm.doc.name }), __('Acções'));
+        }
         // Reactivar (inactivo) / Readmitir (transferido que voltou à paróquia)
         if (['Inactivo', 'Inativo'].includes(frm.doc.status)) {
             frm.add_custom_button(__('Reactivar Catecúmeno'), () => reactivar_catecumeno(frm), __('Acções'));

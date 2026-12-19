@@ -123,6 +123,38 @@
   $(document).on('page-change', fecharContacto);
 })();
 
+// Campos "Turma" nos formulários: só turmas activas.
+// Vale para todos os campos Link → Turma (também nas tabelas) que não tenham já um filtro próprio
+// (ex.: Inscrição filtra por fase e ano; a Troca de Turma e o "Mover" têm o seu).
+// As listas e os relatórios não mudam: aí continua a poder filtrar-se por turmas encerradas.
+(function () {
+  const SO_ACTIVAS = () => ({ filters: { status: 'Activo' } });
+
+  function aplicar(frm) {
+    if (!frm || !frm.meta || frm.__cq_turmas_activas) return;
+    frm.__cq_turmas_activas = true;
+    // (campos só de leitura, escondidos ou preenchidos por fetch_from são informação, não escolha)
+    const eTurma = (df) => df.fieldtype === 'Link' && df.options === 'Turma'
+      && !df.read_only && !df.hidden && !df.fetch_from;
+
+    (frm.meta.fields || []).forEach((df) => {
+      if (eTurma(df)) {
+        const campo = frm.fields_dict[df.fieldname];
+        if (campo && !campo.get_query) frm.set_query(df.fieldname, SO_ACTIVAS);
+        return;
+      }
+      if (df.fieldtype !== 'Table' || !frm.fields_dict[df.fieldname]) return;
+      const grid = frm.fields_dict[df.fieldname].grid;
+      (frappe.get_meta(df.options)?.fields || []).filter(eTurma).forEach((cdf) => {
+        const g = grid && grid.get_field(cdf.fieldname);
+        if (g && !g.get_query) frm.set_query(cdf.fieldname, df.fieldname, SO_ACTIVAS);
+      });
+    });
+  }
+
+  $(document).on('form-refresh', (e, frm) => aplicar(frm));
+})();
+
 // Barra lateral (sidebar) fechada por omissão em formulários e listas.
 // Cada página fecha-a na primeira vez que abre; o botão de alternar continua a funcionar.
 (function () {

@@ -127,6 +127,44 @@ frappe.ui.form.on('Turma', {
 });
 
 
+// ─── Só catecúmenos livres ───────────────────────────────────────────────────
+// Na tabela da turma só se escolhem catecúmenos sem turma activa (e que ainda não estão nesta lista).
+// Quem já está noutra turma muda-se pela Troca de Turma (ou "Mover para Outra Turma" nessa turma).
+frappe.ui.form.on('Turma', {
+    onload(frm) {
+        frm.set_query('catecumeno', 'lista_catecumenos', () => ({
+            query: 'portal.catequese.queries.catecumenos_livres',
+            filters: { excluir: (frm.doc.lista_catecumenos || []).map(r => r.catecumeno).filter(Boolean) },
+        }));
+    },
+});
+
+frappe.ui.form.on('Turma Catecumenos', {
+    async catecumeno(frm, cdt, cdn) {
+        const row = locals[cdt][cdn];
+        if (!row.catecumeno) return;
+        const nome = row.catecumeno;
+        const repetido = (frm.doc.lista_catecumenos || []).some(r => r.name !== row.name && r.catecumeno === nome);
+        let outra = null;
+        if (!repetido) {
+            const r = await frappe.call({
+                method: 'portal.catequese.queries.turma_ocupada',
+                args: { catecumeno: nome, turma: frm.doc.name },
+            });
+            outra = r.message;
+        }
+        if (!repetido && !outra) return;
+        frappe.model.set_value(cdt, cdn, 'catecumeno', '');
+        frappe.msgprint({
+            title: __('Catecúmeno já tem turma'),
+            indicator: 'orange',
+            message: repetido
+                ? __('{0} já está nesta turma.', [nome.bold()])
+                : __('{0} já está na turma {1}. Para o mudar de turma use a <b>Troca de Turma</b>.', [nome.bold(), outra.bold()]),
+        });
+    },
+});
+
 // ─── Auto-preencher campo catequistas ────────────────────────────────────────
 // Sem barra lateral nem menu ⋯, mas com os comentários e a actividade em baixo.
 // (O "Hide Sidebar, Menu, and Comments" do doctype esconderia também os comentários.)

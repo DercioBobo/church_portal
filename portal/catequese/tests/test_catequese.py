@@ -1420,6 +1420,32 @@ class TestPortalPublico(BaseCatequese):
         self.assertEqual(get_catecumenos_aniversariantes("semana"), [])
 
 
+class TestCatecumenosLivres(BaseCatequese):
+    def test_so_aparecem_os_sem_turma_activa(self):
+        from portal.catequese.queries import catecumenos_livres, turma_ocupada
+
+        livre = catecumeno("_Teste Livre Sem Turma")
+        ocupado = catecumeno("_Teste Livre Ocupado")
+        antiga = catecumeno("_Teste Livre Turma Encerrada")
+        inactivo = catecumeno("_Teste Livre Inactivo", status="Inactivo")
+        t = turma(FASE_A, [ocupado])
+        turma(FASE_A, [antiga], status="Inactivo")
+
+        nomes = {r[0] for r in catecumenos_livres("Catecumeno", "_Teste Livre", "name", 0, 50, {})}
+        self.assertIn(livre.name, nomes)
+        self.assertIn(antiga.name, nomes)          # turma encerrada = livre
+        self.assertNotIn(ocupado.name, nomes)      # já está numa turma activa: só pela Troca de Turma
+        self.assertNotIn(inactivo.name, nomes)
+
+        nomes = {r[0] for r in catecumenos_livres("Catecumeno", "_Teste Livre", "name", 0, 50,
+                                                  {"excluir": [livre.name]})}
+        self.assertNotIn(livre.name, nomes)        # já na lista da turma que se está a editar
+
+        self.assertEqual(turma_ocupada(ocupado.name, "outra"), t.name)
+        self.assertIsNone(turma_ocupada(ocupado.name, t.name))
+        self.assertIsNone(turma_ocupada(antiga.name))
+
+
 class TestRenovacaoSemValor(BaseCatequese):
     def test_completar_renovacoes_antigas(self):
         from portal.catequese.page.renovacoes.renovacoes import completar, get_dados
