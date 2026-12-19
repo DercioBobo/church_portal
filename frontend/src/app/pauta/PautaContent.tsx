@@ -28,6 +28,9 @@ function Resultado({ r, grande = false }: { r: ResultadoPauta; grande?: boolean 
   );
 }
 
+// A fase só se mostra quando o nome da turma não a diz já (ex.: "2026 2ª Fase T3" já diz "2ª Fase")
+const faseNoNome = (t: PautaTurma) => !!t.fase && semAcentos(t.turma).includes(semAcentos(t.fase));
+
 // Contagens de uma turma numa linha só (lista do telemóvel)
 function Contagens({ t }: { t: PautaTurma }) {
   const itens = [
@@ -184,7 +187,7 @@ export default function PautaContent() {
                     <div className="flex-1 min-w-0">
                       <div className="text-sm font-semibold text-slate-900">{a.nome}</div>
                       <div className="flex items-center gap-2 mt-1 flex-wrap">
-                        <PhaseChip fase={a.turma.fase} />
+                        {!faseNoNome(a.turma) && <PhaseChip fase={a.turma.fase} />}
                         <span className="text-xs text-slate-500">{a.turma.turma}</span>
                       </div>
                     </div>
@@ -220,7 +223,7 @@ export default function PautaContent() {
                     <div className="flex-1 min-w-0">
                       <div className="font-display font-bold text-navy-900 truncate">{t.turma}</div>
                       <div className="flex items-center gap-2 mt-1 min-w-0">
-                        <PhaseChip fase={t.fase} />
+                        {!faseNoNome(t) && <PhaseChip fase={t.fase} />}
                         {(t.catequista || t.catequista_adj) && (
                           <span className="text-xs text-slate-500 truncate">
                             {[t.catequista, t.catequista_adj].filter(Boolean).join(' & ')}
@@ -243,7 +246,7 @@ export default function PautaContent() {
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
                       <div className="font-display font-bold text-navy-900 truncate">{t.turma}</div>
-                      <div className="mt-1"><PhaseChip fase={t.fase} /></div>
+                      {!faseNoNome(t) && <div className="mt-1"><PhaseChip fase={t.fase} /></div>}
                     </div>
                     <ChevronRight className="w-4 h-4 text-slate-300 group-hover:text-gold-500 shrink-0 mt-1" />
                   </div>
@@ -288,7 +291,7 @@ function TurmaPauta({ t, pauta, voltar }: { t: PautaTurma; pauta: Pauta; voltar:
         <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
           <div className="min-w-0">
             <h1 className="font-display text-xl sm:text-2xl font-bold text-navy-900 break-words">{t.turma}</h1>
-            <div className="mt-2"><PhaseChip fase={t.fase} /></div>
+            {!faseNoNome(t) && <div className="mt-2"><PhaseChip fase={t.fase} /></div>}
           </div>
           <div className={`grid gap-2 text-center sm:flex ${t.a_confirmar > 0 ? 'grid-cols-3' : 'grid-cols-2'}`}>
             <div className="px-3 py-2 rounded-xl bg-emerald-50"><div className="text-xl font-bold text-emerald-700">{t.transita}</div><div className="text-[10px] uppercase font-semibold text-emerald-700/70">transitam</div></div>
