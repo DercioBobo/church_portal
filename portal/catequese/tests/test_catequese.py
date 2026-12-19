@@ -1446,6 +1446,20 @@ class TestCatecumenosLivres(BaseCatequese):
         self.assertIsNone(turma_ocupada(antiga.name))
 
 
+class TestLigacoesPartidas(BaseCatequese):
+    def test_nome_antigo_na_turma(self):
+        from portal.catequese.manutencao import fora_da_lista, ligacoes_partidas
+
+        c = catecumeno("_Teste Dercio Bobo")
+        t = turma(FASE_A, [c])
+        linha = frappe.db.get_value("Turma Catecumenos", {"parent": t.name, "catecumeno": c.name}, "name")
+        frappe.db.set_value("Turma Catecumenos", linha, "catecumeno", "_Teste Derrcio Bobo", update_modified=False)
+
+        p = next(p for p in ligacoes_partidas() if p.linha == linha)
+        self.assertEqual((p.documento, p.nome_antigo, p.sugestao), (t.name, "_Teste Derrcio Bobo", c.name))
+        self.assertIn(c.name, {f.catecumeno for f in fora_da_lista()})   # a turma não o tem com o nome certo
+
+
 class TestRenovacaoSemValor(BaseCatequese):
     def test_completar_renovacoes_antigas(self):
         from portal.catequese.page.renovacoes.renovacoes import completar, get_dados
