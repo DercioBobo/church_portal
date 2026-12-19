@@ -161,7 +161,13 @@ def get_catecumeno_publico(catecumeno_nome):
 
 @frappe.whitelist(allow_guest=True)
 def get_catecumenos_aniversariantes(tipo="hoje"):
-    """Aniversariantes hoje ou esta semana. Não expõe data de nascimento exacta."""
+    """Aniversariantes hoje ou esta semana. Não expõe data de nascimento exacta.
+    Nada, se os aniversários estiverem desligados em Catequese Settings → Portal Público."""
+    from portal.portal_publico import aniversarios_publicos
+
+    if not aniversarios_publicos():
+        return []
+
     today = date.today()
 
     if tipo == "hoje":

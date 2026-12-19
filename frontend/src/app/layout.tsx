@@ -34,8 +34,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body className="font-sans bg-cream-50 min-h-screen text-slate-900">
         <Nav />
         <GlobalSearch />
-        <main className="max-w-5xl mx-auto px-4 py-8">{children}</main>
-        <footer className="border-t border-cream-300 mt-16 py-8 text-center">
+        <main className="max-w-5xl mx-auto px-3 sm:px-4 py-5 sm:py-8">{children}</main>
+        <footer className="border-t border-cream-300 mt-10 sm:mt-16 py-6 sm:py-8 px-4 text-center">
           <p className="text-sm text-slate-400">
             © {new Date().getFullYear()}{' '}
             <span className="font-display italic text-navy-900/60">{parishName}</span>

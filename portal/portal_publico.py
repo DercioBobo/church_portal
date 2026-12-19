@@ -6,6 +6,8 @@ Tudo se configura em Catequese Settings → separador "Portal Público".
 - Pauta: só é servida quando "Publicar a pauta" está marcado. Mostra o nome, a turma e o resultado
   (Transita / Permanece / "A confirmar"); nunca contactos, motivos nem a renovação.
   Desistentes só aparecem se "Mostrar desistentes" estiver marcado.
+- Aniversários: "Mostrar aniversários no portal" desligado esconde-os em todo o lado
+  (menu, atalhos, página inicial) e a API pública deixa de os devolver.
 """
 
 import frappe
@@ -32,6 +34,7 @@ INICIO = (
     ("inicio_catecumenos", "catecumenos"),
 )
 CAMPOS_PAUTA = ("pauta_publicada", "pauta_ano", "pauta_mostrar_desistentes", "pauta_aviso")
+CAMPOS_GERAIS = ("aniversarios_publicos",)
 
 
 def _settings():
@@ -53,17 +56,27 @@ def pauta_publicada(s=None):
     return _visto(s or _settings(), "pauta_publicada")
 
 
+def aniversarios_publicos(s=None):
+    return _visto(s or _settings(), "aniversarios_publicos")
+
+
 @frappe.whitelist(allow_guest=True)
 def get_config():
     """Configuração do portal público: links do menu, atalhos e blocos da página inicial."""
     s = _settings()
     pauta = pauta_publicada(s)
-    sem_pauta = lambda link: link != "/pauta" or pauta  # noqa: E731  (sem pauta publicada não há link)
+    aniversarios = aniversarios_publicos(s)
+
+    def mostra(link):
+        # sem pauta publicada não há link da pauta; aniversários desligados escondem tudo deles
+        return (link != "/pauta" or pauta) and (link.lstrip("/") != "aniversarios" or aniversarios)
+
     return {
-        "menu": [link for campo, link in MENU if _visto(s, campo) and sem_pauta(link)],
-        "atalhos": [link for campo, link in ATALHOS if _visto(s, campo) and sem_pauta(link)],
-        "inicio": [bloco for campo, bloco in INICIO if _visto(s, campo)],
+        "menu": [link for campo, link in MENU if _visto(s, campo) and mostra(link)],
+        "atalhos": [link for campo, link in ATALHOS if _visto(s, campo) and mostra(link)],
+        "inicio": [bloco for campo, bloco in INICIO if _visto(s, campo) and mostra(bloco)],
         "pauta": pauta,
+        "aniversarios": aniversarios,
     }
 
 

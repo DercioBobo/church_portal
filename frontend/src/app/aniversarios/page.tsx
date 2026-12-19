@@ -6,6 +6,7 @@ import { api } from '@/lib/api';
 import type { Aniversariante } from '@/types/catequese';
 import PhaseChip from '@/components/PhaseChip';
 import Loading from '@/components/Loading';
+import { usePortalConfig } from '@/lib/usePortalConfig';
 
 type Tipo = 'hoje' | 'semana';
 
@@ -21,13 +22,29 @@ export default function AniversariosPage() {
   const [tipo, setTipo] = useState<Tipo>('hoje');
   const [data, setData] = useState<Aniversariante[]>([]);
   const [loading, setLoading] = useState(true);
+  // Catequese Settings → Portal Público → "Mostrar aniversários no portal"
+  const { config, carregada } = usePortalConfig();
+  const desligado = carregada && config.aniversarios === false;
 
   useEffect(() => {
+    if (desligado) return;
     setLoading(true);
     api.getAniversariantes(tipo)
       .then((r) => setData(r ?? []))
+      .catch(() => setData([]))
       .finally(() => setLoading(false));
-  }, [tipo]);
+  }, [tipo, desligado]);
+
+  if (desligado) {
+    return (
+      <div className="flex flex-col items-center justify-center py-20 text-center text-slate-500 animate-fade-up">
+        <Cake className="w-12 h-12 mb-4 text-navy-900/20" />
+        <h1 className="font-display text-xl font-bold text-navy-900">Aniversários indisponíveis</h1>
+        <p className="mt-2 text-sm max-w-sm">Esta secção não está disponível no portal.</p>
+        <a href="/portal/" className="mt-5 text-navy-700 text-sm hover:underline">← Voltar ao início</a>
+      </div>
+    );
+  }
 
   return (
     <div className="animate-fade-up">

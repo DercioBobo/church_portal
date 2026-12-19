@@ -1401,6 +1401,24 @@ class TestPortalPublico(BaseCatequese):
         x = next(x for x in get_pauta()["turmas"] if x["turma"] == t.name)
         self.assertIn(cs[1].name, {a["nome"] for a in x["alunos"]})
 
+    def test_aniversarios_desligados(self):
+        from portal.api import get_catecumenos_aniversariantes
+        from portal.portal_publico import get_config
+
+        self._settings(aniversarios_publicos=1, menu_aniversarios=1, atalho_aniversarios=1, inicio_aniversarios=1)
+        c = get_config()
+        self.assertTrue(c["aniversarios"])
+        self.assertIn("/aniversarios", c["menu"])
+        self.assertIn("aniversarios", c["inicio"])
+
+        self._settings(aniversarios_publicos=0)
+        c = get_config()
+        self.assertFalse(c["aniversarios"])
+        self.assertNotIn("/aniversarios", c["menu"])
+        self.assertNotIn("/aniversarios", c["atalhos"])
+        self.assertNotIn("aniversarios", c["inicio"])
+        self.assertEqual(get_catecumenos_aniversariantes("semana"), [])
+
 
 class TestRenovacaoSemValor(BaseCatequese):
     def test_completar_renovacoes_antigas(self):

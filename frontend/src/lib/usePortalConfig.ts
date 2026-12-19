@@ -10,6 +10,7 @@ export const CONFIG_PADRAO: PortalConfig = {
   atalhos: ['/turmas', '/pesquisa', '/aniversarios'],
   inicio: ['aniversarios', 'catecumenos'],
   pauta: false,
+  aniversarios: true,
 };
 
 const CHAVE = 'portal-config';

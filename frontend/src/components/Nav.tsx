@@ -33,14 +33,14 @@ export default function Nav() {
   return (
     <nav className="bg-white sticky top-0 z-50 border-b border-cream-200 shadow-warm-xs">
       <div className="max-w-5xl mx-auto px-4">
-        <div className="flex items-center justify-between h-16 gap-3">
+        <div className="flex items-center justify-between h-14 sm:h-16 gap-3">
 
-          {/* Logo */}
+          {/* Logo (a imagem esconde-se em ecrãs pequenos) */}
           <a href="/portal/" className="flex items-center gap-2.5 shrink-0 group">
             <img
               src="/files/20.png"
-              alt={short}
-              className="w-8 h-8 rounded-lg object-contain"
+              alt=""
+              className="hidden sm:block w-8 h-8 rounded-lg object-contain"
             />
             <span className="font-display font-bold text-navy-900 tracking-wide">{short}</span>
           </a>
@@ -71,7 +71,7 @@ export default function Nav() {
           {/* Search button */}
           <button
             onClick={openSearch}
-            className="flex items-center gap-2 px-3 py-2 rounded-lg text-sm text-navy-700 bg-cream-100 border border-cream-200 hover:bg-cream-200 hover:text-navy-900 transition-all shrink-0"
+            className="ml-auto md:ml-0 flex items-center gap-2 px-3 py-2 rounded-lg text-sm text-navy-700 bg-cream-100 border border-cream-200 hover:bg-cream-200 hover:text-navy-900 transition-all shrink-0"
             aria-label="Pesquisar"
           >
             <Search className="w-4 h-4" />

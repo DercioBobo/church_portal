@@ -35,20 +35,20 @@ export default function CatecumenosTable() {
   return (
     <div>
       {/* Header row */}
-      <div className="flex items-center justify-between gap-4 mb-4 flex-wrap">
+      <div className="flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-2 sm:gap-4 mb-4">
         <div>
           <p className="text-xs text-slate-500">
             {loading ? '...' : `${all.length} catecúmenos activos`}
           </p>
         </div>
-        <div className="relative">
+        <div className="relative w-full sm:w-64">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
           <input
             type="text"
             value={filter}
             onChange={(e) => setFilter(e.target.value)}
             placeholder="Filtrar por nome, turma, fase..."
-            className="pl-8 pr-8 py-2 text-sm rounded-xl border border-cream-300 bg-white focus:outline-none focus:ring-2 focus:ring-navy-700/20 focus:border-navy-700/30 transition-all w-64"
+            className="pl-8 pr-8 py-2 text-sm rounded-xl border border-cream-300 bg-white focus:outline-none focus:ring-2 focus:ring-navy-700/20 focus:border-navy-700/30 transition-all w-full text-base sm:text-sm"
           />
           {filter && (
             <button
@@ -86,7 +86,7 @@ export default function CatecumenosTable() {
                 <a
                   key={c.name}
                   href={`/portal/catecumeno/?nome=${encodeURIComponent(c.name)}`}
-                  className="flex sm:grid sm:grid-cols-[1fr_160px_160px_130px] gap-x-4 gap-y-0.5 px-5 py-3.5 hover:bg-cream-50 transition-colors group"
+                  className="flex flex-col sm:grid sm:grid-cols-[1fr_160px_160px_130px] gap-x-4 gap-y-1 px-4 sm:px-5 py-3 sm:py-3.5 hover:bg-cream-50 transition-colors group"
                 >
                   {/* Name + phase */}
                   <div className="flex items-center gap-2 flex-wrap min-w-0">
@@ -95,6 +95,13 @@ export default function CatecumenosTable() {
                     </span>
                     <PhaseChip fase={c.fase} />
                   </div>
+
+                  {/* Telemóvel: turma e horário numa linha */}
+                  {(c.turma || c.dia || c.hora) && (
+                    <div className="sm:hidden text-xs text-slate-500 truncate">
+                      {[c.turma, [c.dia, c.hora].filter(Boolean).join(' · ')].filter(Boolean).join(' · ')}
+                    </div>
+                  )}
 
                   {/* Turma */}
                   <div className="hidden sm:flex items-center text-xs text-slate-500 truncate">

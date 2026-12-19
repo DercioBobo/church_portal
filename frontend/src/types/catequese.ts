@@ -149,6 +149,7 @@ export interface PortalConfig {
   atalhos: string[];   // cartões de "Acesso rápido"
   inicio: string[];    // blocos da página inicial: 'aniversarios', 'catecumenos'
   pauta: boolean;      // pauta publicada
+  aniversarios?: boolean; // aniversários visíveis no portal (ausente em servidores antigos = sim)
 }
 
 export type ResultadoPauta = 'Transita' | 'Permanece' | 'Desistente' | null;

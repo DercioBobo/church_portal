@@ -73,7 +73,7 @@ function HeroSearch() {
   return (
     <div ref={wrapRef} className="relative w-full max-w-xl mx-auto">
       {/* Input */}
-      <div className={`flex items-center gap-3 px-4 py-3.5 bg-white rounded-2xl border-2 shadow-warm-sm transition-all duration-150 ${
+      <div className={`flex items-center gap-3 px-3.5 sm:px-4 py-3 sm:py-3.5 bg-white rounded-2xl border-2 shadow-warm-sm transition-all duration-150 ${
         focused
           ? 'border-navy-700 shadow-warm'
           : 'border-cream-300 hover:border-cream-400'
@@ -86,7 +86,7 @@ function HeroSearch() {
           onChange={(e) => setQuery(e.target.value)}
           onFocus={() => setFocused(true)}
           placeholder="Pesquisar catecúmeno, catequista, encarregado..."
-          className="flex-1 text-[15px] text-slate-900 placeholder-slate-400 bg-transparent outline-none"
+          className="flex-1 min-w-0 text-base sm:text-[15px] text-slate-900 placeholder-slate-400 bg-transparent outline-none"
         />
         <div className="flex items-center gap-2 shrink-0">
           {loading && (
@@ -222,24 +222,26 @@ export default function HomePage() {
   const parishName = process.env.NEXT_PUBLIC_PARISH_NAME || 'Portal de Catequese';
   const { config } = usePortalConfig();
   const atalhos = ATALHOS.filter((a) => config.atalhos.includes(a.href));
+  const mostrarAniversarios = config.inicio.includes('aniversarios');
 
   useEffect(() => {
+    if (!mostrarAniversarios) return;
     api.getAniversariantes('hoje')
       .then((b) => setBirthdays(b ?? []))
       .catch(() => {});
-  }, []);
+  }, [mostrarAniversarios]);
 
   return (
-    <div className="space-y-10">
+    <div className="space-y-8 sm:space-y-10">
 
       {/* ── Hero ──────────────────────────────────────────────────────── */}
       <div className="relative rounded-3xl bg-cross-pattern animate-fade-up z-10">
         {/* Layered gradient for readability over pattern */}
-        <div className="absolute inset-0 bg-gradient-to-b from-white/70 via-cream-100/80 to-cream-100 pointer-events-none" />
+        <div className="absolute inset-0 bg-gradient-to-b from-white/70 via-cream-100/80 to-cream-100 pointer-events-none rounded-3xl" />
 
-        <div className="relative z-10 text-center py-10 px-6 space-y-6">
-          {/* Emblem */}
-          <div className="flex justify-center">
+        <div className="relative z-10 text-center py-6 px-3 sm:py-10 sm:px-6 space-y-5 sm:space-y-6">
+          {/* Emblem (escondido em ecrãs pequenos) */}
+          <div className="hidden sm:flex justify-center">
             <img
               src="/files/20.png"
               alt={parishName}
@@ -249,8 +251,8 @@ export default function HomePage() {
 
           {/* Title */}
           <div>
-            <h1 className="font-display text-3xl font-bold text-navy-900 leading-tight">{parishName}</h1>
-            <p className="text-slate-500 mt-2 max-w-md mx-auto text-[15px] leading-relaxed">
+            <h1 className="font-display text-2xl sm:text-3xl font-bold text-navy-900 leading-tight">{parishName}</h1>
+            <p className="text-slate-500 mt-2 max-w-md mx-auto text-sm sm:text-[15px] leading-relaxed">
               Consulte turmas, catecúmenos, horários e muito mais.
               <br className="hidden sm:block" />
               Disponível para encarregados, catecúmenos e catequistas.
@@ -272,7 +274,7 @@ export default function HomePage() {
       </div>
 
       {/* ── Birthdays today ───────────────────────────────────────────── */}
-      {config.inicio.includes('aniversarios') && (
+      {mostrarAniversarios && (
         <div className="animate-fade-up-2">
           <BirthdayList birthdays={birthdays} />
         </div>
