@@ -1523,21 +1523,16 @@ function createPlanoAnualApp() {
       );
 
       const filteredTipDd = computed(() => {
-        const q = tipSearch.value.toLowerCase().trim();
-        if (!q) return tipologias.value;
-        return tipologias.value.filter(t => t.name.toLowerCase().includes(q));
+        const q = tipSearch.value;
+        if (!q.trim()) return tipologias.value;
+        return tipologias.value.filter(t => cq.contem([t.name], q));
       });
 
       const filteredActividades = computed(() => {
         let items = actividades.value;
         if (!showRetiros.value) items = items.filter(a => !a._is_retiro);
-        const q = search.value.toLowerCase().trim();
-        if (q) items = items.filter(a =>
-          (a.actividade||'').toLowerCase().includes(q) ||
-          (a.orador    ||'').toLowerCase().includes(q) ||
-          (a.local     ||'').toLowerCase().includes(q) ||
-          (a.tipologia ||'').toLowerCase().includes(q)
-        );
+        const q = search.value;
+        if (q.trim()) items = items.filter(a => cq.contem([a.actividade, a.orador, a.local, a.tipologia], q));
         if (filterStatus.value)
           items = items.filter(a => a.estado === filterStatus.value);
         if (filterTipologias.value.length)

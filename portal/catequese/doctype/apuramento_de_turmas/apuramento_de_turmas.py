@@ -159,7 +159,7 @@ class ApuramentodeTurmas(Document):
         manter = self.get("tipo_distribuicao") == "Manter Estrutura"
 
         itens = self.get("apuramento_item") or []
-        sacramento, fase_desce = descer_fase.regra_da_fase(self.fase_actual)
+        sacramento, fase_desce = descer_fase.regra_do_apuramento(self.fase_actual)
         sem_sacramento = descer_fase.sem_sacramento([i.get("catecumeno") for i in itens], sacramento)
         automaticos = descer_fase.transitam_automaticamente(self._turmas_incluidas())
 

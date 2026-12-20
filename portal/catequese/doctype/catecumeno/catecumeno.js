@@ -104,6 +104,7 @@ frappe.ui.form.on('Catecumeno', {
                         () => frappe.new_doc('Troca de Turma', { catecumeno: frm.doc.name }), __('Acções'));
                 } else {
                     frm.add_custom_button(__('Alocar Turma'), () => alocar_turma(frm), __('Acções'));
+                    frm.set_intro('');   // set_intro acrescenta em cada chamada: limpar antes
                     frm.set_intro(__('A turma {0} já está encerrada. Use "Acções → Alocar Turma" para o pôr numa turma activa.',
                         [frm.doc.turma]), 'orange');
                 }

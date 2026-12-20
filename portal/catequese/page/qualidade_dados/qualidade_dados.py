@@ -144,15 +144,22 @@ def _cat_activo_sem_turma():
                 "WHERE c.status = 'Activo' AND IFNULL(c.turma, '') = '' ORDER BY c.name")
 
 
-@verificacao("cat_turma_divergente", "Catecúmenos", "Turma do registo diferente da turma real",
+# Linha da turma que conta (quem saiu ou foi crismado fica como "Inativo"/"Desistente" no histórico)
+_LINHA_ACTIVA = "LOWER(IFNULL(tc.estado, '')) NOT IN ('inativo', 'inactivo', 'desistente')"
+
+
+@verificacao("cat_turma_divergente","Catecúmenos", "Turma do registo diferente da turma real",
              "Está na lista de uma turma activa, mas o registo aponta para outra turma.",
              "Catecumeno", ["turma", "turma_real"],
              {"accao": "alinhar_turma", "rotulo": "Alinhar registo com a turma real"})
 def _cat_turma_divergente():
-    return _sql("""
+    # Só quem está a fazer catequese: os crismados (e quem saiu) ficam na lista como "Inativo",
+    # para o histórico, e o registo já não tem turma — isso está certo.
+    return _sql(f"""
         SELECT c.name, c.turma, MIN(t.name) AS turma_real FROM `tabCatecumeno` c
         JOIN `tabTurma Catecumenos` tc ON tc.catecumeno = c.name AND tc.parenttype = 'Turma'
         JOIN `tabTurma` t ON t.name = tc.parent AND t.status = 'Activo'
+        WHERE c.status IN ('Activo', 'Pendente') AND {_LINHA_ACTIVA}
         GROUP BY c.name, c.turma
         HAVING COUNT(DISTINCT t.name) = 1 AND IFNULL(c.turma, '') != MIN(t.name)
         ORDER BY c.name""")
@@ -174,11 +181,12 @@ def _cat_fase_divergente():
              "O mesmo catecúmeno aparece na lista de mais de uma turma activa.",
              "Catecumeno", ["turmas"])
 def _cat_varias_turmas():
-    return _sql("""
+    return _sql(f"""
         SELECT c.name, GROUP_CONCAT(DISTINCT t.name ORDER BY t.name SEPARATOR ', ') AS turmas
         FROM `tabCatecumeno` c
         JOIN `tabTurma Catecumenos` tc ON tc.catecumeno = c.name AND tc.parenttype = 'Turma'
         JOIN `tabTurma` t ON t.name = tc.parent AND t.status = 'Activo'
+        WHERE c.status IN ('Activo', 'Pendente') AND {_LINHA_ACTIVA}
         GROUP BY c.name HAVING COUNT(DISTINCT t.name) > 1 ORDER BY c.name""")
 
 

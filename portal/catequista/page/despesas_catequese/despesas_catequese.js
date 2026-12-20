@@ -541,12 +541,8 @@ function createDespesasApp() {
 
       const filteredDespesas = computed(() => {
         let items = despesas.value;
-        const q = search.value.toLowerCase().trim();
-        if (q) items = items.filter(d =>
-          (d.descricao  || '').toLowerCase().includes(q) ||
-          (d.actividade || '').toLowerCase().includes(q) ||
-          (d.notas      || '').toLowerCase().includes(q)
-        );
+        const q = search.value;
+        if (q.trim()) items = items.filter(d => cq.contem([d.descricao, d.actividade, d.notas], q));
         if (filterFonte.value)
           items = items.filter(d => d.fonte === filterFonte.value);
         if (filterCategoria.value)
@@ -560,11 +556,8 @@ function createDespesasApp() {
 
       const filteredReceitas = computed(() => {
         let items = receitas.value;
-        const q = search.value.toLowerCase().trim();
-        if (q) items = items.filter(r =>
-          (r.descricao || '').toLowerCase().includes(q) ||
-          (r.notas     || '').toLowerCase().includes(q)
-        );
+        const q = search.value;
+        if (q.trim()) items = items.filter(r => cq.contem([r.descricao, r.notas], q));
         if (filterReceitaFonte.value)
           items = items.filter(r => r.fonte === filterReceitaFonte.value);
         return items;

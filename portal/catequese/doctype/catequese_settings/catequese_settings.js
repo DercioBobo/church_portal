@@ -323,7 +323,7 @@
 				`<option value="${v}" ${v === (f.column_width || 'sm') ? 'selected' : ''}>${esc(l)}</option>`).join('');
 
 			return `
-				<div class="pe-field" data-row="${esc(f.name)}" data-search="${esc(`${f.label} ${f.fieldname}`.toLowerCase())}">
+				<div class="pe-field" data-row="${esc(f.name)}" data-search="${esc(cq.norm(`${f.label} ${f.fieldname}`))}">
 					${is_name ? '<span class="pe-handle pe-handle-off">⋮⋮</span>' : `<span class="pe-handle" title="${__('Arrastar para mover')}">⋮⋮</span>`}
 					<div class="pe-field-info">
 						<input class="pe-field-label" data-row="${esc(f.name)}" value="${esc(f.label)}" title="${__('Etiqueta mostrada no portal')}">
@@ -345,7 +345,7 @@
 		},
 
 		apply_search($w, query) {
-			const q = (query || '').toLowerCase().trim();
+			const q = cq.norm(query);
 			$w.find('.pe-field').each((_, el) => { el.style.display = !q || el.dataset.search.includes(q) ? '' : 'none'; });
 		},
 
@@ -608,7 +608,7 @@
 			});
 
 			d.fields_dict.search.$input.on('input', e => {
-				const q = (e.target.value || '').toLowerCase().trim();
+				const q = cq.norm(e.target.value);
 				$list.find('.pf-row').each((_, row) => { $(row).toggle(!q || row.dataset.search.includes(q)); });
 				$list.find('.pf-group').each((_, g) => {
 					$(g).toggle($(g).find('.pf-row').filter((_, r) => r.style.display !== 'none').length > 0);
@@ -624,7 +624,7 @@
 				const rows = g.fields.map(f => {
 					const done = configured.has(f.fieldname);
 					return `
-						<label class="pf-row" data-search="${esc(`${f.label} ${f.fieldname}`.toLowerCase())}"
+						<label class="pf-row" data-search="${esc(cq.norm(`${f.label} ${f.fieldname}`))}"
 							style="display:flex;align-items:center;gap:10px;padding:6px 8px;margin:0;border-radius:6px;cursor:${done ? 'default' : 'pointer'};${done ? 'opacity:.55;' : ''}">
 							<input type="checkbox" class="pf-check" data-key="${esc(`${f.source}:${f.fieldname}`)}" ${done ? 'checked disabled' : ''} style="margin:0">
 							<span style="flex:1;min-width:0">

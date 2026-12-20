@@ -9,6 +9,7 @@ import {
   User, Users2, BookOpen, Sparkles, BadgeCheck, BadgeX,
 } from 'lucide-react';
 import { api } from '@/lib/api';
+import { contem } from '@/lib/texto';
 import type { PreparacaoSacramento, PreparacaoSacramentoLista, CandidatoSacramento } from '@/types/catequese';
 import PhaseChip from '@/components/PhaseChip';
 import Loading from '@/components/Loading';
@@ -392,13 +393,8 @@ function CandidatosTable({
   useEffect(() => { setMounted(true); }, []);
 
   const visible = useMemo(() => {
-    const q = filter.trim().toLowerCase();
-    if (!q) return candidatos;
-    return candidatos.filter((c) =>
-      c.catecumeno?.toLowerCase().includes(q) ||
-      c.encarregado?.toLowerCase().includes(q) ||
-      c.padrinhos?.toLowerCase().includes(q)
-    );
+    if (!filter.trim()) return candidatos;
+    return candidatos.filter((c) => contem([c.catecumeno, c.encarregado, c.padrinhos], filter));
   }, [candidatos, filter]);
 
   // Keep modal in sync when parent updates the row

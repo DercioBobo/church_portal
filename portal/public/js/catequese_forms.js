@@ -17,8 +17,17 @@
     inactivo: 'off', inativo: 'off', inactiva: 'off', encerrado: 'off', transferido: 'off', cancelada: 'erro',
   };
 
+  // Para pesquisas: minúsculas e sem acentos ("Glória" → "gloria"), para "Gloria" encontrar "Glória"
+  const norm = (s) => String(s == null ? '' : s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+
   window.cq = {
     esc,
+    norm,
+    // Algum dos valores contém o texto pesquisado (ignora maiúsculas e acentos)?
+    contem(valores, q) {
+      const n = norm(q);
+      return !n || (valores || []).some((v) => norm(v).includes(n));
+    },
 
     // Liga o tema no formulário (só nos DocTypes que o chamam)
     estilizar(frm) {

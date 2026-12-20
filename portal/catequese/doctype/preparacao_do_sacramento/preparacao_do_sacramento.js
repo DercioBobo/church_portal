@@ -527,7 +527,9 @@ function ps_mostrar_situacao(frm) {
             }
         });
     }, 0);
-    if (!linhas.length) { frm.set_intro(''); return; }
+    // set_intro acrescenta uma mensagem nova em cada chamada: limpar antes (corre ao abrir cada linha)
+    frm.set_intro('');
+    if (!linhas.length) return;
     const recebem = linhas.length - nao.length;
     frm.set_intro(nao.length
         ? __('<b>{0}</b> vão receber · <b>{1}</b> não vão receber (a cinzento na tabela; não aparecem nos PDFs nem no link).', [recebem, nao.length])
@@ -565,14 +567,17 @@ frappe.ui.form.on('Preparacao do Sacramento', {
 // (No Crisma isto acontece logo ao submeter.)
 function ps_botao_descer(frm) {
     const d = frm.doc;
-    if (d.docstatus !== 1 || d.sacramento !== 'Baptismo' || d.tipo === 'Extraordinário' || d.tipo === '2ª oportunidade') return;
+    // Crisma: normalmente já foi ao submeter; o botão serve para as submetidas antes desta regra.
+    if (d.docstatus !== 1 || !['Baptismo', 'Crisma'].includes(d.sacramento)
+        || d.tipo === 'Extraordinário' || d.tipo === '2ª oportunidade') return;
     const nao = (d.candidatos_sacramento_table || []).filter(r => r.catecumeno && r.situacao === 'Não vai receber');
     if (!nao.length) return;
-    frm.add_custom_button(__('Passar quem não foi baptizado para a fase anterior'), () => {
+    const quem = d.sacramento === 'Baptismo' ? __('não foi baptizado') : __('não foi crismado');
+    frm.add_custom_button(__('Passar quem {0} para a fase anterior', [quem]), () => {
         frappe.confirm(
-            __('Os {0} candidato(s) que não foram baptizados passam para uma turma da fase indicada na Fase '
-               + '("Se não receber o sacramento", ex.: 4ª Fase) deste ano, e no apuramento transitam '
-               + 'automaticamente com essa turma. Quem já passou não é movido outra vez. Continuar?', [nao.length]),
+            __('Os {0} candidato(s) que não receberam passam para uma turma da fase indicada na Fase '
+               + '("Se não receber o sacramento", ex.: 4ª Fase / 2º Ano de Crisma) deste ano, e no apuramento '
+               + 'transitam automaticamente com essa turma. Quem já passou não é movido outra vez. Continuar?', [nao.length]),
             () => frm.call({ doc: d, method: 'descer_quem_nao_recebeu', freeze: true,
                              freeze_message: __('A passar...') }).then(() => frm.reload_doc())
         );

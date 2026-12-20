@@ -15,7 +15,7 @@ Quando muda:
 - Crisma: ao submeter a Preparação (normal; não nas extraordinárias nem na 2ª oportunidade).
 - Baptismo: quando a coordenação carrega no botão "Passar quem não foi baptizado para a fase
   anterior" na Preparação submetida.
-- Todos (incluindo a Eucaristia): no apuramento da fase, quem ainda não tem o sacramento.
+- Eucaristia: no apuramento da fase, quem ainda não a recebeu (SACRAMENTOS_NO_APURAMENTO).
 
 Quem desce fica marcado na turma nova com "Transita automaticamente" (e a Pauta já diz Transita):
 no apuramento transita sempre, seja qual for a pauta.
@@ -34,6 +34,20 @@ def regra_da_fase(fase):
     f = frappe.db.get_value("Fase", fase, ["fase_de_sacramento", "sacramento", "fase_se_nao_receber"], as_dict=True)
     if f and f.fase_de_sacramento and f.sacramento in CAMPO_SACRAMENTO and f.fase_se_nao_receber:
         return f.sacramento, f.fase_se_nao_receber
+    return None, None
+
+
+# No apuramento só desce quem não recebeu a Eucaristia (vai para a 5ª Fase do ano seguinte; quando
+# os colegas forem baptizados passa com eles para o 1º Ano de Aprofundamento). No Baptismo e no Crisma a descida é durante o ano (botão /
+# submeter): quem chega ao apuramento ainda sem o sacramento segue a pauta — "Permanece" repete a
+# fase no ano seguinte, que é onde os colegas da fase de baixo vão estar.
+SACRAMENTOS_NO_APURAMENTO = ("Eucaristia",)
+
+
+def regra_do_apuramento(fase):
+    sacramento, destino = regra_da_fase(fase)
+    if sacramento in SACRAMENTOS_NO_APURAMENTO:
+        return sacramento, destino
     return None, None
 
 

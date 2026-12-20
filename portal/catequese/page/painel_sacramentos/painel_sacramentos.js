@@ -320,11 +320,8 @@ function createSacramentosApp() {
 
       const VAZIO = { pendentes: [], fora: [], sem_motivo: [], resolvidos: [], arquivados: [], preparacoes: [], cartoes: [], fases: [], rascunhos: [] };
       const sac = computed(() => (activo.value !== 'arq' && (dados.value.sacramentos || [])[activo.value]) || VAZIO);
-      const bate = (r) => {
-        const q = busca.value.trim().toLowerCase();
-        return !q || [r.catecumeno, r.turma, r.catequista, r.encarregado, r.preparacao, r.agendado, r.decisao, r.nota]
-          .some((v) => (v || '').toLowerCase().includes(q));
-      };
+      const bate = (r) => cq.contem(
+        [r.catecumeno, r.turma, r.catequista, r.encarregado, r.preparacao, r.agendado, r.decisao, r.nota], busca.value);
       const doMotivo = (r) => !motivo.value || (r.motivo || 'Sem motivo') === motivo.value;
       // quem já está numa preparação para receber sai das listas (aparece no cartão da preparação)
       const pendentes = computed(() => sac.value.pendentes.filter((r) => !r.agendado && bate(r) && doMotivo(r)));

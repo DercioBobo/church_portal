@@ -233,8 +233,8 @@ function createRenovacoesApp() {
       onMounted(carregar);
 
       const t = computed(() => d.value.totais || {});
-      const q = () => busca.value.trim().toLowerCase();
-      const tem = (vals) => !q() || vals.some((v) => (v || '').toLowerCase().includes(q()));
+      const q = () => busca.value.trim();
+      const tem = (vals) => cq.contem(vals, q());   // ignora acentos: "Gloria" encontra "Glória"
       const turmasVis = computed(() => (d.value.turmas || []).filter((x) => tem([x.name, x.fase, x.catequista, x.catequista_adj])));
       const filtroLinha = (r) => (!turma.value || r.turma === turma.value) && tem([r.catecumeno, r.turma, r.catequista, r.encarregado]);
       const porVis = computed(() => (d.value.por_renovar || []).filter(filtroLinha));

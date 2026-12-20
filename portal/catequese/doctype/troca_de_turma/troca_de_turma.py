@@ -14,8 +14,13 @@ class TrocadeTurma(Document):
         if not catec.turma:
             frappe.throw("O catecúmeno não tem turma actual definida.")
 
-        remover_da_turma(catec.turma, [catec.name])
-        nova_turma = adicionar_a_turma(self.nova_turma, [catec])
+        if catec.turma == self.nova_turma:
+            frappe.throw("A nova turma tem de ser diferente da turma actual.")
+
+        antigas = {}
+        if frappe.db.exists("Turma", catec.turma):
+            antigas = remover_da_turma(catec.turma, [catec.name])
+        nova_turma = adicionar_a_turma(self.nova_turma, [catec], antigas)
 
         catec.turma = self.nova_turma
         catec.fase = nova_turma.fase

@@ -864,14 +864,9 @@ function createPlanoRetiroApp() {
         let items = retiros.value;
 
         // Full-text search across título, orador, local, tema
-        const q = search.value.toLowerCase().trim();
-        if (q) {
-          items = items.filter(r =>
-            (r.titulo || '').toLowerCase().includes(q) ||
-            (r.orador || '').toLowerCase().includes(q) ||
-            (r.local  || '').toLowerCase().includes(q) ||
-            (r.tema   || '').toLowerCase().includes(q)
-          );
+        const q = search.value;
+        if (q.trim()) {
+          items = items.filter(r => cq.contem([r.titulo, r.orador, r.local, r.tema], q));
         }
 
         // Estado chip filter

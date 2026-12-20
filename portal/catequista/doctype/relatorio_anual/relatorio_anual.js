@@ -1,5 +1,6 @@
 frappe.ui.form.on('Relatorio Anual', {
     refresh(frm) {
+        frm.set_intro('');   // set_intro acrescenta em cada chamada: limpar antes
         if (frm.is_new()) {
             frm.set_intro(__('Escolha o Ano Lectivo e grave — os dados do sistema são carregados automaticamente.'), 'blue');
             return;

@@ -12,6 +12,7 @@ import PhaseChip from '@/components/PhaseChip';
 import { FullPageLoading } from '@/components/Loading';
 import { useAuthGuard } from '@/lib/useAuthGuard';
 import { api } from '@/lib/api';
+import { contem } from '@/lib/texto';
 import type { TurmaComCatecumenos, CatecumenoCompleto, FieldConfigItem, PortalSectionConfig, AvisoAtivo, RetiroProximo } from '@/types/catequista';
 
 // ── Section icon map ──────────────────────────────────────────────────────────
@@ -984,14 +985,10 @@ function CatecumenosTable({ catecumenos, fieldConfig, onSelect }: TableProps) {
   }
 
   const filtered = useMemo(() => {
-    const q = query.toLowerCase().trim();
+    const q = query.trim();
     const base = q
       ? catecumenos.filter(c =>
-          c.name.toLowerCase().includes(q) ||
-          tableColumns.some(f => {
-            const v = getCatValue(c, f.fieldname);
-            return v ? String(v).toLowerCase().includes(q) : false;
-          })
+          contem([c.name, ...tableColumns.map(f => getCatValue(c, f.fieldname))], q)
         )
       : catecumenos;
 

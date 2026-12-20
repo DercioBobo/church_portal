@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { Search, X } from 'lucide-react';
 import { api } from '@/lib/api';
+import { contem } from '@/lib/texto';
 import type { Catecumeno } from '@/types/catequese';
 import PhaseChip from './PhaseChip';
 import Loading from './Loading';
@@ -21,16 +22,7 @@ export default function CatecumenosTable() {
 
   const filtered = filter.trim().length === 0
     ? all
-    : all.filter((c) => {
-        const q = filter.toLowerCase();
-        return (
-          c.name.toLowerCase().includes(q) ||
-          (c.turma && c.turma.toLowerCase().includes(q)) ||
-          (c.fase && c.fase.toLowerCase().includes(q)) ||
-          (c.catequista && c.catequista.toLowerCase().includes(q)) ||
-          (c.local && c.local.toLowerCase().includes(q))
-        );
-      });
+    : all.filter((c) => contem([c.name, c.turma, c.fase, c.catequista, c.local], filter));
 
   return (
     <div>

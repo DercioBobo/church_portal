@@ -658,10 +658,10 @@ function createGerirPreparacaoApp() {
       const turmas = computed(() => (p.value ? [...new Set(p.value.candidatos.map((r) => r.turma).filter(Boolean))].sort() : []));
       const visiveis = computed(() => {
         if (!p.value) return [];
-        const q = busca.value.trim().toLowerCase();
+        const q = busca.value;
         const lst = p.value.candidatos.filter((r) => passaFiltro(r, filtro.value)
           && (!turma.value || r.turma === turma.value)
-          && (!q || [r.catecumeno, r.nome_completo, r.turma, r.encarregado, r.padrinhos, r.sacerdote, r.obs, r.enc_obs].some((v) => (v || '').toLowerCase().includes(q))));
+          && cq.contem([r.catecumeno, r.nome_completo, r.turma, r.encarregado, r.padrinhos, r.sacerdote, r.obs, r.enc_obs], q));
         const nm = (r) => r.catecumeno || r.nome_completo || '';
         const chave = { nome: nm, turma: (r) => (r.turma || '') + nm(r), dia: (r) => (r.dia || 'zz') + nm(r) }[ordem.value];
         return lst.slice().sort((a, b) => chave(a).localeCompare(chave(b)));

@@ -135,7 +135,8 @@ function createPreAvaliacoesApp() {
               <tr v-if="aberta(x.name)" class="pa-detalhe">
                 <td colspan="6">
                   <ol class="pa-alunos">
-                    <li v-for="r in alunos[x.name] || []" :key="r.linha" :class="{ falta: !r.pre_avaliacao }">
+                    <li v-for="r in alunos[x.name] || []" :key="r.linha" :class="{ falta: !r.pre_avaliacao }"
+                        :style="achado(r) ? 'background:#fff3bf;border-radius:4px;font-weight:600' : ''">
                       <a :href="'/app/catecumeno/' + encodeURIComponent(r.catecumeno)">{{ r.catecumeno }}</a>
                       <span class="pa-alunos-res">
                         <span v-if="r.pre_avaliacao" class="pa-chip" :class="[classe(r.pre_avaliacao), { 'pa-com-motivo': motivo(r) }]" :title="dica(r)">{{ r.pre_avaliacao }}</span>
@@ -215,11 +216,21 @@ function createPreAvaliacoesApp() {
       onMounted(carregar);
 
       const t = computed(() => d.value.totais || {});
-      const q = () => busca.value.trim().toLowerCase();
-      const tem = (vals) => !q() || vals.some((v) => (v || '').toLowerCase().includes(q()));
+      const q = () => busca.value.trim();
+      const tem = (vals) => cq.contem(vals, q());   // ignora acentos: "Gloria" encontra "Glória"
+      // Catecúmeno (ou encarregado) que bate com a procura
+      const achado = (r) => !!q() && tem([r.catecumeno, r.encarregado]);
+      // Turmas com algum catecúmeno que bate com a procura (aparecem e abrem sozinhas)
+      const turmasDoAchado = computed(() => {
+        const s = new Set();
+        if (!q()) return s;
+        (d.value.avaliados || []).concat(d.value.por_avaliar || []).forEach((r) => { if (achado(r)) s.add(r.turma); });
+        return s;
+      });
       // Turmas da fase e da procura, antes do filtro de estado (para as contagens do filtro)
       const turmasBase = computed(() => (d.value.turmas || []).filter((x) =>
-        (!fase.value || x.fase === fase.value) && tem([x.name, x.fase, x.catequista, x.catequista_adj])));
+        (!fase.value || x.fase === fase.value)
+        && (tem([x.name, x.fase, x.catequista, x.catequista_adj]) || turmasDoAchado.value.has(x.name))));
       const contarEstado = (e) => turmasBase.value.filter((x) => noEstado(x, e)).length;
       const turmasVis = computed(() => turmasBase.value.filter((x) => noEstado(x, estado.value)));
       // Nos outros separadores o estado também conta: só as linhas das turmas nesse estado
@@ -232,10 +243,11 @@ function createPreAvaliacoesApp() {
 
       // Turmas abertas (lista dos catecúmenos por baixo da linha)
       const abertas = ref([]);
-      const aberta = (n) => abertas.value.includes(n);
+      // As turmas encontradas por um catecúmeno abrem sozinhas; um clique fecha-as (e volta a abrir)
+      const aberta = (n) => abertas.value.includes(n) !== turmasDoAchado.value.has(n);
       function alternar(n, ev) {
         if (ev && ev.target.closest('a, button, input, select')) return;  // links e botões da linha
-        abertas.value = aberta(n) ? abertas.value.filter((x) => x !== n) : abertas.value.concat(n);
+        abertas.value = abertas.value.includes(n) ? abertas.value.filter((x) => x !== n) : abertas.value.concat(n);
       }
       // Todos os catecúmenos que contam, por turma (com e sem resultado), por ordem alfabética
       const alunos = computed(() => {
@@ -553,7 +565,7 @@ function createPreAvaliacoesApp() {
         : ['Permanece', 'Desistente'].includes(r.pre_avaliacao) ? 'Sem motivo indicado' : '';
 
       return { d, ano, loading, vista, busca, fase, turma, resultado, estado, ESTADOS, contarEstado, carregar, t, turmasVis, linhasVis,
-               waLembrar, exportar, pct, dia, tel, classe, motivo, dica, abertas, aberta, alternar, alunos, imprimir };
+               waLembrar, exportar, pct, dia, tel, classe, motivo, dica, abertas, aberta, alternar, alunos, achado, imprimir };
     },
   });
 }

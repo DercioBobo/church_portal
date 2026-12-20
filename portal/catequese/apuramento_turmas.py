@@ -229,7 +229,7 @@ def preview_distribuicao(apuramento_items_json, tamanho_min=None, tamanho_ideal=
     # "Transita automaticamente" → transita
     turmas_origem = list({i.get("turma_nome") for i in items if i.get("turma_nome")})
     fase_actual = frappe.db.get_value("Turma", turmas_origem[0], "fase") if turmas_origem else None
-    sacramento, fase_descem = descer_fase.regra_da_fase(fase_actual)
+    sacramento, fase_descem = descer_fase.regra_do_apuramento(fase_actual)
     sem_sacramento = descer_fase.sem_sacramento([i.get("catecumeno") for i in items], sacramento)
     automaticos = descer_fase.transitam_automaticamente(turmas_origem)
 

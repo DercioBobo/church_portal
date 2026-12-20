@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { ArrowLeft, MapPin, Clock, User, Users, AlertCircle, Search, X } from 'lucide-react';
 import { api } from '@/lib/api';
+import { contem } from '@/lib/texto';
 import type { TurmaDetalhe } from '@/types/catequese';
 import PhaseChip from '@/components/PhaseChip';
 import Loading from '@/components/Loading';
@@ -105,7 +106,7 @@ export default function TurmaContent() {
             Catecúmenos
             {filter && (
               <span className="ml-2 text-xs font-normal text-slate-400">
-                ({turma.catecumenos.filter(c => c.catecumeno.toLowerCase().includes(filter.toLowerCase())).length}/{turma.catecumenos.length})
+                ({turma.catecumenos.filter(c => contem([c.catecumeno], filter)).length}/{turma.catecumenos.length})
               </span>
             )}
           </h2>
@@ -137,7 +138,7 @@ export default function TurmaContent() {
           </div>
         ) : (() => {
           const visible = turma.catecumenos.filter(c =>
-            !filter || c.catecumeno.toLowerCase().includes(filter.toLowerCase())
+            contem([c.catecumeno], filter)
           );
           return visible.length === 0 ? (
             <div className="px-6 py-10 text-center text-slate-400 text-sm">
