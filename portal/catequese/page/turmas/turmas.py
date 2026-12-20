@@ -12,6 +12,8 @@ Tudo o que muda passa pelas mesmas regras do formulário e das outras páginas:
 As contagens da pauta e das renovações seguem as regras das páginas Pauta e Renovações.
 """
 
+import re
+
 import frappe
 from frappe import _
 from frappe.utils import cint
@@ -19,9 +21,14 @@ from frappe.utils import cint
 from portal.catequese.queries import turma_activa_de
 from portal.catequese.renovacao import RENOVADO
 from portal.catequese.turma import adicionar_a_turma, mover_catecumenos_em_massa
-from portal.catequese.utils import ano_actual, tamanhos_turma
+from portal.catequese.utils import ano_actual, mapa_ordem_fases, ordem_fase, ordenar_fases, tamanhos_turma
 
 FORA = ("Inactivo", "Inativo", "Transferido", "Crismado")
+
+
+def _natural(texto):
+    """"T2" antes de "T10"."""
+    return [int(p) if p.isdigit() else p.lower() for p in re.split(r"(\d+)", texto or "")]
 RESULTADOS = ("Transita", "Permanece", "Desistente")
 
 # Campos editáveis: lidos da definição do DocType (um campo novo aparece sozinho nos diálogos
@@ -200,17 +207,17 @@ def get_lista(ano=None):
 
     nomes_t = {t.name for t in turmas}
     problemas = {t: sum(len(g["registos"]) for g in gs) for t, gs in _problemas().items() if t in nomes_t}
-    ordem = dict(frappe.get_all("Fase", fields=["name", "ordem"], as_list=True))
+    ordem = mapa_ordem_fases()
 
     for t in turmas:
         ls = por_turma.get(t.name, [])
         t.update(_contagens(ls, t.fase in sem_pauta))
         t.problemas = problemas.get(t.name, 0)
-        t.ordem = ordem.get(t.fase) or 999
+        t.ordem = ordem.get(t.fase, ordem_fase(t.fase))
         # para a procura por catecúmeno (ou encarregado) na lista de turmas
         t.nomes = [[l.catecumeno, l.encarregado or ""] for l in ls if _activa(l)]
 
-    turmas.sort(key=lambda t: (t.ordem, t.fase or "", t.name))
+    turmas.sort(key=lambda t: (t.ordem, t.fase or "", _natural(t.name)))
     return {
         "pendentes": _contar_pendentes(),
         "ano": ano,
@@ -412,6 +419,8 @@ def get_pendentes(ano=None):
     turmas = frappe.get_all("Turma", filters={"ano_lectivo": ano, "status": "Activo"},
                             fields=["name", "fase", "catequista", "catequista_adj", "dia", "hora", "local"],
                             order_by="name asc", limit_page_length=0)
+    ordem = mapa_ordem_fases()
+    turmas.sort(key=lambda t: (ordem.get(t.fase, ordem_fase(t.fase)), _natural(t.name)))
     ocupacao = _ocupacao([t.name for t in turmas])
     carga = {t.name: ocupacao.get(t.name, 0) for t in turmas}
     por_fase = {}
@@ -426,8 +435,7 @@ def get_pendentes(ano=None):
             carga[p.sugestao] += 1
             p.cheia = bool(maximo and carga[p.sugestao] > maximo)
 
-    ordem = dict(frappe.get_all("Fase", fields=["name", "ordem"], as_list=True))
-    fases = sorted({p.fase or "" for p in pendentes}, key=lambda f: (not f, ordem.get(f) or 999, f))
+    fases = ordenar_fases({p.fase or "" for p in pendentes})
     return {
         "ano": ano,
         "pendentes": pendentes,

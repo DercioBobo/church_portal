@@ -77,13 +77,6 @@
 .tu-banner-pendentes > span:nth-child(2) { display: flex; flex-direction: column; flex: 1; }
 .tu-banner-i { font-size: 1.4rem; }
 .tu-banner-seta { font-size: 1.6rem; color: #c2410c; }
-.tu-fase { margin-bottom: 8px; }
-.tu-fase-titulo {
-  display: flex; justify-content: space-between; align-items: baseline; gap: 10px; width: 100%;
-  background: none; border: 0; cursor: pointer; padding: 10px 4px 6px; color: var(--tu-text);
-  font-size: 0.8rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em;
-}
-.tu-fase-titulo .tu-muted { text-transform: none; letter-spacing: 0; font-weight: 600; }
 .tu-cartoes { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 10px; }
 .tu-cartao {
   display: block; width: 100%; text-align: left; cursor: pointer; padding: 12px 14px; border-radius: 12px;

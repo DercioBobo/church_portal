@@ -86,13 +86,9 @@ function createTurmasApp() {
 
     <div v-if="aCarregar && !lista.turmas" class="tu-loading"><div class="tu-spinner"></div></div>
     <div v-else-if="!turmasVis.length" class="tu-card tu-vazio">Nenhuma turma com estes filtros.</div>
-    <section v-else v-for="g in grupos" :key="g.fase" class="tu-fase">
-      <button class="tu-fase-titulo" @click="alternarGrupo(g.fase)">
-        <span>{{ fechados.includes(g.fase) ? '▸' : '▾' }} {{ g.fase || 'Sem fase' }}</span>
-        <span class="tu-muted tu-small">{{ g.turmas.length }} turma(s) · {{ g.turmas.reduce((s, x) => s + (x.total || 0), 0) }} catecúmenos</span>
-      </button>
-      <div v-if="!fechados.includes(g.fase)" class="tu-cartoes">
-        <button v-for="x in g.turmas" :key="x.name" class="tu-cartao"
+    <!-- todas juntas, pela ordem do percurso (1ª Fase … 3º Ano de Crisma) -->
+    <div v-else class="tu-cartoes">
+        <button v-for="x in turmasVis" :key="x.name" class="tu-cartao"
                 :class="{ encerrada: x.status !== 'Activo' }" @click="abrir(x.name)">
           <div class="tu-item-topo">
             <b>{{ curto(x) }}</b>
@@ -110,8 +106,7 @@ function createTurmasApp() {
           </div>
           <div v-for="n in achados(x)" :key="n" class="tu-item-achado">↳ {{ n }}</div>
         </button>
-      </div>
-    </section>
+    </div>
   </template>
 
   <!-- ══ Uma turma (ou "À espera de turma") ══ -->
@@ -439,7 +434,6 @@ function createTurmasApp() {
       const filtroEstado = ref('Activo');
       const filtroFase = ref('');
       const filtroLocal = ref('');
-      const fechados = ref([]);
       const sel = ref('');
       const t = ref(null);
       const buscaT = ref('');
@@ -565,13 +559,10 @@ function createTurmasApp() {
         abrir(nome);
       }
       // as turmas pela ordem em que se vêem (com os filtros), para "Anterior" / "Seguinte"
-      const planas = computed(() => grupos.value.reduce((a, g) => a.concat(g.turmas.map((x) => x.name)), []));
+      const planas = computed(() => turmasVis.value.map((x) => x.name));
       const vizinha = (d) => {
         const i = planas.value.indexOf(sel.value);
         return i < 0 ? '' : (planas.value[i + d] || '');
-      };
-      const alternarGrupo = (f) => {
-        fechados.value = fechados.value.includes(f) ? fechados.value.filter((x) => x !== f) : fechados.value.concat(f);
       };
       // "2026 3º Ano de Crisma T1" → "3º Ano de Crisma T1" (o ano já está no filtro)
       const curto = (x) => String(x.name).replace(new RegExp('^' + String(lista.value.ano || '') + '\\s+'), '');
@@ -938,8 +929,8 @@ function createTurmasApp() {
         gaveta, buscaGaveta, abrirGaveta, escolherNaGaveta, planas, vizinha,
         PEND, pd, escolha, marcadasP, buscaP, turmasDaFase, faseDe, projeccao, pendVis, gruposP, comEscolha,
         marcarGrupo, mudarEscolha, alocarLista, data,
-        lista, ano, aCarregar, busca, filtroEstado, filtroFase, filtroLocal, fechados, sel, t, buscaT, marcadas, verHistorico,
-        PAUTA, RENOV, ESTADOS, fases, locais, turmasVis, grupos, somaCatecumenos, achados, alternarGrupo, curto,
+        lista, ano, aCarregar, busca, filtroEstado, filtroFase, filtroLocal, sel, t, buscaT, marcadas, verHistorico,
+        PAUTA, RENOV, ESTADOS, fases, locais, turmasVis, grupos, somaCatecumenos, achados, curto,
         T, C, activas, historico, todasMarcadas, marcarTodas, idadeTipica,
         carregarLista, recarregar, abrir, fechar, seguirRota, mudar, mudarPauta, emMassa, editarLinha,
         editarTurma, novaTurma, formulario, adicionar, moverMarcadas, sairMarcadas, corrigir, imprimir,

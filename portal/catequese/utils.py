@@ -2,9 +2,12 @@
 Definições da catequese e ano lectivo actual — ponto único para todo o código.
 """
 
+import re
+import unicodedata
 from datetime import date
 
 import frappe
+from frappe.utils import cint
 
 # Valores usados quando as Catequese Settings ainda não foram preenchidas
 PADROES = {
@@ -104,6 +107,52 @@ def classificar_organizador(*textos):
 
 def e_externa(organizador):
     return bool(organizador) and organizador != PAROQUIA
+
+
+def _sem_acentos(texto):
+    # NFKD também transforma º/ª em o/a
+    return "".join(c for c in unicodedata.normalize("NFKD", texto or "") if not unicodedata.combining(c)).lower()
+
+
+def ordem_fase(nome, ordem_definida=None):
+    """Posição da fase no percurso da catequese, pelo nome (aceita nomes escritos de várias maneiras:
+    sem acentos, 1º/1o, "Crisa", com ou sem "-"):
+      1ª–5ª Fase · 1º–2º Ano de Aprofundamento · Pré-catecumenato · 1º–2º Ano de Catecumenato ·
+      Iniciação de Adultos · Preparação para Baptismo (adultos) · Preparação para Crisma (adultos) ·
+      1º–3º Ano de Crisma.
+    Fases que não se reconhecem vêm no fim, pela "Ordem" da Fase e depois pelo nome."""
+    n = _sem_acentos(nome)
+    m = re.search(r"\d+", n)
+    num = int(m.group()) if m else 0
+    adultos = "adult" in n
+    if re.search(r"\d+\s*[ao]?\s*fase", n):
+        return 100 + num
+    if "aprofund" in n:
+        return 200 + num
+    if re.search(r"\bpre[\s-]*catecumen", n):
+        return 300
+    if "catecumen" in n and not adultos:
+        return 300 + num
+    if adultos and "inicia" in n:
+        return 400
+    if adultos and re.search(r"bapt|batis|batiz", n):
+        return 410
+    if adultos and "cris" in n:
+        return 420
+    if "cris" in n:
+        return 500 + num
+    return 1000 + (cint(ordem_definida) or 999)
+
+
+def ordenar_fases(nomes):
+    """Os nomes das fases pela ordem do percurso (ver ordem_fase)."""
+    definida = dict(frappe.get_all("Fase", fields=["name", "ordem"], as_list=True))
+    return sorted(nomes, key=lambda f: (not f, ordem_fase(f, definida.get(f)), f or ""))
+
+
+def mapa_ordem_fases():
+    """{fase: posição} de todas as fases (para ordenar listas grandes sem repetir consultas)."""
+    return {nome: ordem_fase(nome, ordem) for nome, ordem in frappe.get_all("Fase", fields=["name", "ordem"], as_list=True)}
 
 
 def tamanhos_turma():

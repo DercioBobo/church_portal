@@ -2157,3 +2157,13 @@ class TestPaginaApuramento(BaseCatequese):
         self.assertRaises(frappe.ValidationError, executar, ANO, f, json.dumps([origem.name]), "{}")
         self.assertRaises(frappe.ValidationError, executar, ANO, f, json.dumps([outra.name]), "{}")
         self.assertEqual(frappe.db.get_value("Turma", origem.name, "status"), "Activo")
+
+class TestOrdemFases(FrappeTestCase):
+    def test_percurso_pelo_nome_mesmo_mal_escrito(self):
+        from portal.catequese.utils import ordem_fase
+
+        esperado = ["1ª Fase", "2a Fase", "3ª fase", "4ª Fase", "5ª Fase", "1º Ano de Aprofundamento",
+                    "2o ano de aprofundamento", "Pré-catecumenato", "1º Ano de Catecumenato", "2º Ano de Catecumenato",
+                    "Iniciacao de Adultos", "Preparação Para Baptismo Adultos", "Preparacao para Crisma - Adultos",
+                    "1º Ano de Crisma", "2o ano de crisa", "3º Ano de Crisma", "Fase desconhecida"]
+        self.assertEqual(sorted(reversed(esperado), key=ordem_fase), esperado)
