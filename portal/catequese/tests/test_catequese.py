@@ -1988,6 +1988,25 @@ class TestPaginaTurmas(BaseCatequese):
         self.assertTrue(l["data_renovacao"])                     # preenchida como no formulário
         self.assertEqual(frappe.db.get_value("Catecumeno", c.name, "encarregado"), "Novo Encarregado")
 
+    def test_campos_dos_dialogos_vem_do_doctype(self):
+        from portal.catequese.page.turmas.turmas import campos_linha, campos_turma, guardar_linhas
+
+        linha = {df["fieldname"] for df in campos_linha() if df.get("fieldname")}
+        self.assertTrue({"estado", "pre_avaliacao", "renovacao", "observacoes", "padrinhos"} <= linha)
+        self.assertFalse({"catecumeno", "turma", "fase", "transita_automatico"} & linha)   # geridos / só leitura
+        turma_ = {df["fieldname"] for df in campos_turma() if df.get("fieldname")}
+        self.assertTrue({"dia", "hora", "local", "catequista", "catequista_adj"} <= turma_)
+        self.assertFalse({"lista_catecumenos", "catecismo", "contacto", "catequistas", "status"} & turma_)
+        tipos = [df["fieldtype"] for df in campos_linha()]
+        self.assertNotEqual(tipos[0], "Column Break")
+
+        # o servidor só aceita os campos editáveis
+        c = catecumeno("_Teste PT Campos")
+        t = turma(FASE_A, [c])
+        n = self.linha(t.name, c.name)
+        guardar_linhas(t.name, json.dumps({n: {"transita_automatico": 1, "nr_de_faltas": 4}}))
+        self.assertEqual(frappe.db.get_value("Turma Catecumenos", n, ["transita_automatico", "nr_de_faltas"]), (0, 4))
+
     def test_acrescentar_so_quem_nao_tem_turma(self):
         from portal.catequese.page.turmas.turmas import adicionar
 
@@ -2023,3 +2042,15 @@ class TestPaginaTurmas(BaseCatequese):
         self.assertEqual(frappe.db.get_value("Turma", nome, ["fase", "status", "local"]), (FASE_B, "Activo", "Sala 3"))
         d = guardar_turma(nome, json.dumps({"hora": "9:30", "local": "Sala 4"}))
         self.assertEqual((d["turma"]["hora"], d["turma"]["local"]), ("9:30", "Sala 4"))
+
+
+class TestPainelAtalhos(BaseCatequese):
+    def test_todos_os_doctypes_da_app_tem_atalho_ou_estao_ocultos(self):
+        from portal.catequese.page.painel_catequese.painel_catequese import OCULTOS, _modulos, _registos
+
+        atalhos = {r["doctype"]: r for r in _registos()}
+        self.assertEqual(atalhos["Apuramento de Turmas"]["grupo"], "Ano lectivo")
+        self.assertEqual(atalhos["Apuramento de Turmas"]["rota"], "/app/apuramento-de-turmas")
+        for dt in frappe.get_all("DocType", filters={"module": ["in", _modulos()], "istable": 0, "issingle": 0},
+                                 pluck="name"):
+            self.assertTrue(dt in atalhos or dt in OCULTOS, dt)

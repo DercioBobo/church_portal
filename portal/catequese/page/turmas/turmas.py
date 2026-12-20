@@ -24,14 +24,64 @@ from portal.catequese.utils import ano_actual
 FORA = ("Inactivo", "Inativo", "Transferido", "Crismado")
 RESULTADOS = ("Transita", "Permanece", "Desistente")
 
-# Campos da linha que a página pode alterar
-CAMPOS_LINHA = (
-    "estado", "pre_avaliacao", "motivo_permanencia", "motivo_desistencia", "nr_de_faltas", "observacoes",
-    "renovacao", "valor_renovacao", "data_renovacao", "renovacao_coordenacao",
-    "ficha_de_catecumeno", "padrinhos", "contacto_padrinhos", "encarregado", "contacto",
-)
-# Campos da turma que a página pode alterar (e com que se cria uma turma)
-CAMPOS_TURMA = ("dia", "hora", "local", "catequista", "catequista_adj", "observacoes", "status")
+# Campos editáveis: lidos da definição do DocType (um campo novo aparece sozinho nos diálogos
+# "✎" da linha e "Editar" da turma, e o servidor aceita-o). Como no formulário: ficam de fora os
+# escondidos, só de leitura e com permlevel > 0 — e os que o sistema gere (abaixo).
+# (encarregado/contacto da linha vêm do catecúmeno mas são editáveis, e voltam para ele.)
+GERIDOS_LINHA = {"catecumeno", "turma", "fase", "idade", "sexo", "data_de_nascimento"}
+GERIDOS_TURMA = {"lista_catecumenos", "naming_series", "catequistas", "ano_lectivo", "fase", "status",
+                 "catecismo", "contacto", "contacto_adj"}   # estes três vêm da fase e dos catequistas
+LAYOUT = {"Section Break", "Column Break", "Tab Break"}
+SEM_VALOR = LAYOUT | {"HTML", "Button", "Heading", "Image", "Fold", "Table", "Table MultiSelect"}
+PROPRIEDADES = ("fieldname", "fieldtype", "label", "options", "description", "depends_on",
+                "mandatory_depends_on", "reqd", "non_negative", "precision", "collapsible")
+
+
+def campos_editaveis(doctype, geridos):
+    """Definição dos campos editáveis (com as quebras de secção/coluna, para o diálogo ficar como
+    o formulário). Secções e colunas sem campos editáveis desaparecem."""
+    out = []
+    for df in frappe.get_meta(doctype).fields:
+        if df.fieldtype in LAYOUT:
+            out.append({p: df.get(p) for p in ("fieldtype", "label", "collapsible") if df.get(p)})
+            continue
+        if (df.fieldtype in SEM_VALOR or df.fieldname in geridos or df.hidden or df.read_only
+                or df.is_virtual or cint(df.permlevel) > 0):
+            continue
+        out.append({p: df.get(p) for p in PROPRIEDADES if df.get(p) not in (None, "", 0)})
+
+    # tirar quebras que não têm campos até à quebra seguinte do mesmo nível ou superior
+    limpo = []
+    for i, df in enumerate(out):
+        if df["fieldtype"] not in LAYOUT:
+            limpo.append(df)
+            continue
+        fim = {"Column Break": LAYOUT, "Section Break": {"Section Break", "Tab Break"}, "Tab Break": {"Tab Break"}}
+        resto = out[i + 1:]
+        tem = False
+        for d in resto:
+            if d["fieldtype"] in fim[df["fieldtype"]]:
+                break
+            if d["fieldtype"] not in LAYOUT:
+                tem = True
+                break
+        if tem and df["fieldtype"] != "Tab Break":   # separadores não existem nos diálogos
+            limpo.append(df)
+    while limpo and limpo[0]["fieldtype"] == "Column Break":
+        limpo.pop(0)
+    return limpo
+
+
+def _nomes(campos):
+    return {df["fieldname"] for df in campos if df.get("fieldname")}
+
+
+def campos_linha():
+    return campos_editaveis("Turma Catecumenos", GERIDOS_LINHA)
+
+
+def campos_turma():
+    return campos_editaveis("Turma", GERIDOS_TURMA)
 
 # Verificações da Qualidade dos Dados que dizem respeito a uma turma:
 # chave → (turmas a que o registo pertence, texto a mostrar)
@@ -123,11 +173,6 @@ def _problemas(turma=None):
     return {t: list(g.values()) for t, g in out.items()}
 
 
-def _opcoes(doctype, campo):
-    df = frappe.get_meta(doctype).get_field(campo)
-    return [o for o in (df.options or "").split("\n") if o] if df else []
-
-
 # ── Lista ─────────────────────────────────────────────────────────────────────
 
 @frappe.whitelist()
@@ -171,7 +216,8 @@ def get_lista(ano=None):
         "ano_actual": ano_actual(),
         "anos": frappe.get_all("Ano Lectivo", pluck="name", order_by="name desc"),
         "turmas": turmas,
-        "opcoes": {"dia": _opcoes("Turma", "dia"), "hora": _opcoes("Turma", "hora")},
+        # para os diálogos: campos editáveis tal como estão definidos nos DocTypes
+        "campos": {"linha": campos_linha(), "turma": campos_turma()},
     }
 
 
@@ -191,9 +237,10 @@ def _turma(doc):
         "Catecumeno", filters={"name": ["in", nomes or [""]]},
         fields=["name", "status", "turma", "baptismo", "eucaristia", "crisma"], limit_page_length=0)}
 
+    editaveis_linha = _nomes(campos_linha())
     linhas = []
     for r in doc.lista_catecumenos:
-        l = {f: r.get(f) for f in CAMPOS_LINHA}
+        l = {f: r.get(f) for f in editaveis_linha}
         c = info.get(r.catecumeno) or {}
         l.update({
             "name": r.name, "idx": r.idx, "catecumeno": r.catecumeno, "idade": r.idade, "sexo": r.sexo,
@@ -214,9 +261,9 @@ def _turma(doc):
         WHERE ap.docstatus = 1 AND apt.incluir = 1 AND apt.turma = %s LIMIT 1""", doc.name)
 
     return {
-        "turma": {f: doc.get(f) for f in (
+        "turma": {f: doc.get(f) for f in _nomes(campos_turma()) | {
             "name", "ano_lectivo", "fase", "status", "catecismo", "dia", "hora", "local", "catequista",
-            "catequista_adj", "contacto", "contacto_adj", "observacoes", "modified")},
+            "catequista_adj", "contacto", "contacto_adj", "observacoes", "modified"}},
         "fase": fase,
         "sem_pauta": sem_pauta,
         "apuramento": apuramento[0][0] if apuramento else None,
@@ -234,12 +281,13 @@ def guardar_linhas(turma, alteracoes):
     doc = frappe.get_doc("Turma", turma)
     doc.check_permission("write")
     linhas = {r.name: r for r in doc.lista_catecumenos}
+    editaveis = _nomes(campos_linha())
     for nome, valores in alteracoes.items():
         r = linhas.get(nome)
         if not r:
             frappe.throw(_("A lista da turma mudou entretanto. Recarregue a página."))
         for campo, valor in (valores or {}).items():
-            if campo in CAMPOS_LINHA:
+            if campo in editaveis:
                 r.set(campo, valor)
         if (valores or {}).get("pre_avaliacao") == "Transita":
             r.estado = "Activo"   # como no formulário: quem transita está activo
@@ -258,9 +306,9 @@ def guardar_turma(turma, valores):
     valores = frappe.parse_json(valores) or {}
     doc = frappe.get_doc("Turma", turma)
     doc.check_permission("write")
-    for campo in CAMPOS_TURMA:
+    for campo in _nomes(campos_turma()) | {"status"}:   # o estado tem o seu campo no diálogo (com aviso)
         if campo in valores:
-            doc.set(campo, valores.get(campo) or None)
+            doc.set(campo, valores.get(campo))
     _catequistas(doc)
     doc.save()
     return _turma(doc)
@@ -275,8 +323,8 @@ def criar_turma(valores):
     doc = frappe.new_doc("Turma")
     doc.ano_lectivo = valores["ano_lectivo"]
     doc.fase = valores["fase"]
-    for campo in CAMPOS_TURMA:
-        if valores.get(campo):
+    for campo in _nomes(campos_turma()):
+        if valores.get(campo) not in (None, ""):
             doc.set(campo, valores[campo])
     doc.status = "Activo"
     _catequistas(doc)

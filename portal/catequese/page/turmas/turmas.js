@@ -456,38 +456,30 @@ function createTurmasApp() {
         else fazer(null);
       }
 
+      // Campos dos diálogos: vêm da definição dos DocTypes (servidor: campos_editaveis), por isso um
+      // campo novo na Turma ou na linha da turma aparece aqui sem mudar a página.
+      const SO_COM_PAUTA = ['pre_avaliacao', 'motivo_permanencia', 'motivo_desistencia',
+        'renovacao', 'valor_renovacao', 'data_renovacao', 'renovacao_coordenacao'];
+      const ROTULOS = { catequista_adj: __('Catequista adjunto') };   // no DocType os dois chamam-se "Catequista"
+      function camposDialogo(defs, valores, esconder) {
+        return (defs || []).map((df) => {
+          const f = Object.assign({}, df);
+          if (ROTULOS[f.fieldname]) f.label = ROTULOS[f.fieldname];
+          if (f.label) f.label = __(f.label);
+          if (f.fieldname) {
+            const v = valores[f.fieldname];
+            f.default = v == null ? (f.fieldtype === 'Check' ? 0 : '') : v;
+            if ((esconder || []).includes(f.fieldname)) f.hidden = 1;
+          }
+          return f;
+        });
+      }
+
       function editarLinha(r) {
         const d = new frappe.ui.Dialog({
           title: r.catecumeno,
           size: 'large',
-          fields: [
-            { fieldtype: 'Section Break', label: __('Na turma') },
-            { fieldname: 'estado', fieldtype: 'Select', label: __('Estado'), options: ESTADOS.join('\n'), default: r.estado },
-            { fieldname: 'nr_de_faltas', fieldtype: 'Int', label: __('Nº de faltas'), default: r.nr_de_faltas || 0 },
-            { fieldtype: 'Column Break' },
-            { fieldname: 'pre_avaliacao', fieldtype: 'Select', label: __('Pauta'), options: PAUTA.join('\n'),
-              default: r.pre_avaliacao || '', hidden: t.value.sem_pauta ? 1 : 0 },
-            { fieldname: 'motivo_permanencia', fieldtype: 'Small Text', label: __('Motivo de permanência'),
-              default: r.motivo_permanencia || '', depends_on: "eval:doc.pre_avaliacao=='Permanece'" },
-            { fieldname: 'motivo_desistencia', fieldtype: 'Small Text', label: __('Motivo de desistência'),
-              default: r.motivo_desistencia || '', depends_on: "eval:doc.pre_avaliacao=='Desistente'" },
-            { fieldtype: 'Section Break' },
-            { fieldname: 'observacoes', fieldtype: 'Small Text', label: __('Observações'), default: r.observacoes || '' },
-            { fieldtype: 'Section Break', label: __('Renovação'), hidden: t.value.sem_pauta ? 1 : 0 },
-            { fieldname: 'renovacao', fieldtype: 'Select', label: __('Renovação'), options: RENOV.join('\n'), default: r.renovacao || '' },
-            { fieldname: 'renovacao_coordenacao', fieldtype: 'Check', label: __('Recebido pela coordenação'), default: r.renovacao_coordenacao || 0 },
-            { fieldtype: 'Column Break' },
-            { fieldname: 'valor_renovacao', fieldtype: 'Currency', label: __('Valor'), default: r.valor_renovacao || 0,
-              description: __('Vazio: o valor padrão das definições.') },
-            { fieldname: 'data_renovacao', fieldtype: 'Date', label: __('Data'), default: r.data_renovacao || '' },
-            { fieldtype: 'Section Break', label: __('Ficha e contactos (também ficam no catecúmeno)') },
-            { fieldname: 'ficha_de_catecumeno', fieldtype: 'Check', label: __('Ficha entregue'), default: r.ficha_de_catecumeno || 0 },
-            { fieldname: 'encarregado', fieldtype: 'Data', label: __('Encarregado'), default: r.encarregado || '' },
-            { fieldname: 'contacto', fieldtype: 'Data', label: __('Contacto'), default: r.contacto || '' },
-            { fieldtype: 'Column Break' },
-            { fieldname: 'padrinhos', fieldtype: 'Data', label: __('Padrinhos'), default: r.padrinhos || '' },
-            { fieldname: 'contacto_padrinhos', fieldtype: 'Data', label: __('Contacto dos padrinhos'), default: r.contacto_padrinhos || '' },
-          ],
+          fields: camposDialogo((lista.value.campos || {}).linha, r, t.value.sem_pauta ? SO_COM_PAUTA : []),
           primary_action_label: __('Guardar'),
           primary_action(v) {
             const alt = {};
@@ -504,24 +496,14 @@ function createTurmasApp() {
       }
 
       // ── Turma: editar / nova / formulário ──
-      const camposTurma = (v) => [
-        { fieldname: 'dia', fieldtype: 'Select', label: __('Dia'), reqd: 1,
-          options: [''].concat((lista.value.opcoes || {}).dia || []).join('\n'), default: v.dia || '' },
-        { fieldname: 'hora', fieldtype: 'Select', label: __('Hora'),
-          options: [''].concat((lista.value.opcoes || {}).hora || []).join('\n'), default: v.hora || '' },
-        { fieldname: 'local', fieldtype: 'Data', label: __('Local'), default: v.local || '' },
-        { fieldtype: 'Column Break' },
-        { fieldname: 'catequista', fieldtype: 'Link', options: 'Catequista', label: __('Catequista'), default: v.catequista || '' },
-        { fieldname: 'catequista_adj', fieldtype: 'Link', options: 'Catequista', label: __('Catequista adjunto'), default: v.catequista_adj || '' },
-        { fieldtype: 'Section Break' },
-        { fieldname: 'observacoes', fieldtype: 'Small Text', label: __('Observações'), default: v.observacoes || '' },
-      ];
+      const camposTurma = (v) => camposDialogo((lista.value.campos || {}).turma, v);
       function editarTurma() {
         const v = T.value;
         const activos = C.value.total || 0;
         const d = new frappe.ui.Dialog({
           title: v.name,
           fields: camposTurma(v).concat([
+            { fieldtype: 'Section Break' },
             { fieldname: 'status', fieldtype: 'Select', label: __('Estado da turma'), options: 'Activo\nInactivo', default: v.status,
               description: activos ? __('Encerrar com {0} catecúmeno(s) activos deixa-os presos numa turma encerrada — normalmente isso faz-se pelo Apuramento.', [activos]) : '' },
           ]),
