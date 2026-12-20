@@ -12,7 +12,7 @@ import PhaseChip from '@/components/PhaseChip';
 import { FullPageLoading } from '@/components/Loading';
 import { useAuthGuard } from '@/lib/useAuthGuard';
 import { api } from '@/lib/api';
-import { contem } from '@/lib/texto';
+import { contem, norm } from '@/lib/texto';
 import type { TurmaComCatecumenos, CatecumenoCompleto, FieldConfigItem, PortalSectionConfig, AvisoAtivo, RetiroProximo } from '@/types/catequista';
 
 // ── Section icon map ──────────────────────────────────────────────────────────
@@ -370,6 +370,66 @@ interface FieldInputProps {
   onChange: (v: string | number) => void;
 }
 
+// Sugestões clicáveis por cima do texto (ex.: motivos da pauta). Um clique escreve a sugestão,
+// troca a que foi escolhida antes, ou junta-a com "; " ao que foi escrito à mão; ao escrever,
+// ficam só as que batem com o que se escreve. O valor continua a ser texto livre.
+function TextoComSugestoes({ sugestoes, value, onChange, children }: {
+  sugestoes: string[];
+  value: string;
+  onChange: (v: string) => void;
+  children: React.ReactNode;
+}) {
+  const [escolhida, setEscolhida] = useState<string | null>(null);
+  const v = value.trim();
+  const ultimo = v === escolhida ? '' : (v.split(';').pop() ?? '').trim();
+  const bate = (s: string) => !ultimo || norm(s).includes(norm(ultimo));
+  const visiveis = sugestoes.some(bate) ? sugestoes.filter(bate) : sugestoes;
+
+  const escolher = (s: string) => {
+    let novo: string;
+    if (!v || v === escolhida) novo = s;
+    else {
+      const partes = v.split(';').map(x => x.trim()).filter(Boolean);
+      if (partes.some(p => norm(p) === norm(s))) novo = v;                // já lá está
+      else {
+        const ult = partes[partes.length - 1];
+        // a última parte escrita é o começo desta sugestão ("falt" → "Falta de comparência"): completa-a
+        if (ult && norm(s).includes(norm(ult)) && ult.length < s.length) partes[partes.length - 1] = s;
+        else partes.push(s);
+        novo = partes.join('; ');
+      }
+    }
+    setEscolhida(novo === s ? s : null);
+    onChange(novo);
+  };
+
+  return (
+    <div>
+      <div className="flex flex-wrap gap-1.5 mb-2">
+        {visiveis.map(s => {
+          const activa = norm(s) === norm(v);
+          return (
+            <button
+              key={s}
+              type="button"
+              onClick={() => escolher(s)}
+              aria-pressed={activa}
+              className={`px-2.5 py-1 rounded-full border text-xs transition-colors ${
+                activa
+                  ? 'bg-navy-900 border-navy-900 text-white'
+                  : 'bg-cream-50 border-cream-300 text-slate-700 hover:border-gold-400'
+              }`}
+            >
+              {s}
+            </button>
+          );
+        })}
+      </div>
+      {children}
+    </div>
+  );
+}
+
 function FieldInput({ field, value, onChange }: FieldInputProps) {
   if (field.fieldtype === 'Select' && field.options) {
     const opts = field.options.split('\n').filter(Boolean);
@@ -441,7 +501,7 @@ function FieldInput({ field, value, onChange }: FieldInputProps) {
   }
 
   if (['Text', 'Small Text', 'Long Text'].includes(field.fieldtype)) {
-    return (
+    const textarea = (
       <textarea
         value={String(value ?? '')}
         onChange={e => onChange(e.target.value)}
@@ -449,6 +509,8 @@ function FieldInput({ field, value, onChange }: FieldInputProps) {
         className={`${inputCls} resize-none`}
       />
     );
+    if (!field.sugestoes?.length) return textarea;
+    return <TextoComSugestoes sugestoes={field.sugestoes} value={String(value ?? '')} onChange={onChange}>{textarea}</TextoComSugestoes>;
   }
 
   const inputType =

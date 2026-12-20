@@ -70,6 +70,8 @@ export interface FieldConfigItem {
   read_only_depends_on?: string;
   reqd?: boolean;
   description?: string;
+  // Sugestões clicáveis por cima do texto (ex.: motivos da pauta); o campo continua texto livre
+  sugestoes?: string[];
 }
 
 // ── Retiros ───────────────────────────────────────────────────────────────────

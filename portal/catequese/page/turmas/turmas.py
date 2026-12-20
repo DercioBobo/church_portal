@@ -21,7 +21,8 @@ from frappe.utils import cint, formatdate, nowdate, strip_html
 from portal.catequese.queries import turma_activa_de
 from portal.catequese.renovacao import RENOVADO
 from portal.catequese.turma import adicionar_a_turma, mover_catecumenos_em_massa
-from portal.catequese.utils import ano_actual, mapa_ordem_fases, ordem_fase, ordenar_fases, tamanhos_turma
+from portal.catequese.utils import (ano_actual, mapa_ordem_fases, motivos_sugeridos, ordem_fase, ordenar_fases,
+                                    tamanhos_turma)
 
 FORA = ("Inactivo", "Inativo", "Transferido", "Crismado")
 
@@ -226,6 +227,8 @@ def get_lista(ano=None):
         "turmas": turmas,
         # para os diálogos: campos editáveis tal como estão definidos nos DocTypes
         "campos": {"linha": campos_linha(), "turma": campos_turma()},
+        # sugestões para o motivo da pauta (Settings + mais usados)
+        "motivos": motivos_sugeridos(),
     }
 
 

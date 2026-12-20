@@ -23,6 +23,10 @@
   "tamanho_maximo",
   "sec_renovacao",
   "valor_renovacao",
+  "sec_motivos",
+  "motivos_permanencia",
+  "cb_motivos",
+  "motivos_desistencia",
   "tab_sacramentos",
   "fase_apos_baptismo",
   "cb_sac",
@@ -182,6 +186,28 @@
    "fieldname": "valor_renovacao",
    "fieldtype": "Currency",
    "label": "Valor da renovação"
+  },
+  {
+   "description": "Sugestões que aparecem ao escrever o motivo da pauta (Turmas, Apuramento e Portal do Catequista). Um por linha. O motivo continua a ser texto livre; aparecem também os motivos mais usados.",
+   "fieldname": "sec_motivos",
+   "fieldtype": "Section Break",
+   "label": "Motivos da pauta (sugestões)"
+  },
+  {
+   "default": "Falta de comparência\nNunca apareceu\nMuitas faltas\nNão sabe as orações\nIdade",
+   "fieldname": "motivos_permanencia",
+   "fieldtype": "Small Text",
+   "label": "Motivos de permanência"
+  },
+  {
+   "fieldname": "cb_motivos",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "Nunca apareceu\nFalta de comparência\nMudou de residência\nMudou de paróquia\nNão quer continuar",
+   "fieldname": "motivos_desistencia",
+   "fieldtype": "Small Text",
+   "label": "Motivos de desistência"
   },
   {
    "fieldname": "tab_sacramentos",
@@ -472,7 +498,7 @@
  ],
  "issingle": 1,
  "links": [],
- "modified": "2026-12-19 10:00:00.000000",
+ "modified": "2026-12-20 10:00:00.000000",
  "modified_by": "Administrator",
  "module": "Catequese",
  "name": "Catequese Settings",

@@ -29,6 +29,56 @@
       return !n || (valores || []).some((v) => norm(v).includes(n));
     },
 
+    // Sugestões clicáveis por cima de um campo de texto (ex.: motivo da pauta). O campo continua
+    // texto livre: um clique escreve a sugestão (ou troca a que foi escolhida antes, ou junta-a com
+    // "; " ao que foi escrito à mão); ao escrever, ficam só as que batem com o que se escreve.
+    // `campo` é o controlo do Frappe (dialog.fields_dict.x ou frm.fields_dict.x).
+    sugerir(campo, lista) {
+      if (!campo || !campo.$input || !(lista || []).length) return;
+      const $input = campo.$input;
+      $input.closest('.frappe-control').find('.cq-sugestoes').remove();
+      const $box = $('<div class="cq-sugestoes"></div>');
+      lista.forEach((s) => {
+        $('<button type="button" class="cq-sugestao"></button>').text(s).attr('data-s', s).appendTo($box);
+      });
+      $input.before($box);
+      let escolhida = null;   // texto que veio de um clique (para o próximo clique o trocar)
+      const ler = () => String($input.val() || '').trim();
+      const filtrar = () => {
+        const v = ler();
+        const ultimo = v === escolhida ? '' : v.split(';').pop().trim();
+        const bate = (s) => !ultimo || norm(s).includes(norm(ultimo));
+        const algum = lista.some(bate);
+        $box.children().each(function () {
+          const s = this.getAttribute('data-s');
+          $(this).toggle(!algum || bate(s)).toggleClass('activa', norm(s) === norm(v));
+        });
+      };
+      $box.on('click', '.cq-sugestao', function (ev) {
+        ev.preventDefault();
+        const s = this.getAttribute('data-s');
+        const v = ler();
+        let novo;
+        if (!v || v === escolhida) novo = s;
+        else if (norm(v).split(';').map((x) => x.trim()).includes(norm(s))) novo = v;   // já lá está
+        else {
+          // a última parte escrita é o começo desta sugestão ("falt" → "Falta de comparência"): completa-a
+          const partes = v.split(';').map((x) => x.trim());
+          const ult = partes[partes.length - 1];
+          if (ult && norm(s).includes(norm(ult)) && ult.length < s.length) partes[partes.length - 1] = s;
+          else partes.push(s);
+          novo = partes.filter(Boolean).join('; ');
+        }
+        escolhida = novo === s ? s : null;
+        $input.val(novo).trigger('input').trigger('change');
+        if (campo.set_value) campo.set_value(novo);
+        filtrar();
+        $input.trigger('focus');
+      });
+      $input.on('input', filtrar);
+      filtrar();
+    },
+
     // Liga o tema no formulário (só nos DocTypes que o chamam)
     estilizar(frm) {
       const $w = frm.page && frm.page.wrapper;

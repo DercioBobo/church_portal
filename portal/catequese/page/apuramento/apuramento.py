@@ -18,7 +18,7 @@ from frappe.utils import cint
 from portal.catequese import descer_fase
 from portal.catequese.apuramento_turmas import carregar_catecumenos_das_turmas, preview_distribuicao
 from portal.catequese.page.turmas.turmas import FORA, _assert_coordenador
-from portal.catequese.utils import ano_actual, ordem_fase, ordenar_fases, tamanhos_turma
+from portal.catequese.utils import ano_actual, motivos_sugeridos, ordem_fase, ordenar_fases, tamanhos_turma
 
 DT = "Apuramento de Turmas"
 RESULTADOS = ("Transita", "Permanece", "Desistente")
@@ -192,6 +192,7 @@ def get_fase(ano, fase):
         "ano_seguinte": _totais_ano_seguinte(seguinte, [regra.get("fase_seguinte_transita"), fase_permanece, desce]),
         "documentos": _docs(ano, fase),
         "fases": ordenar_fases(frappe.get_all("Fase", pluck="name", limit_page_length=0)),
+        "motivos": motivos_sugeridos(),
     }
 
 

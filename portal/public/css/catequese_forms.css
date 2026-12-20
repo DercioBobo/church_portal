@@ -189,3 +189,13 @@ a.cq-tel:hover, [data-cq-tel]:hover { text-decoration-style: solid; }
   .cq-resumo { padding: 10px 12px; }
   .cq-form .form-tabs-list .nav-link { padding: 0 10px !important; }
 }
+
+/* Sugestões clicáveis por cima de um campo de texto (cq.sugerir) */
+.cq-sugestoes { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.cq-sugestao {
+  border: 1px solid var(--border-color, #e5e7eb); background: var(--control-bg, #f8fafc); color: var(--text-color, #1f2937);
+  border-radius: 999px; padding: 3px 11px; font-size: 0.78rem; line-height: 1.4; cursor: pointer;
+}
+.cq-sugestao:hover { border-color: #1a3a5c; }
+.cq-sugestao.activa { background: #1a3a5c; border-color: #1a3a5c; color: #fff; }
+[data-theme="dark"] .cq-sugestao.activa { background: #a9c1dc; border-color: #a9c1dc; color: #0f172a; }

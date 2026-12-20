@@ -507,6 +507,7 @@ function createApuramentoApp() {
             primary_action(vals) { feito = true; ok(vals.motivo || ''); dlg.hide(); },
           });
           dlg.onhide = () => { if (!feito) cancelar(); };
+          cq.sugerir(dlg.fields_dict.motivo, ((f.value && f.value.motivos) || {})[valor]);
           dlg.show();
         });
       }

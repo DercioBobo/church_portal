@@ -2189,3 +2189,25 @@ class TestOrdemFases(FrappeTestCase):
                     "Iniciacao de Adultos", "Preparação Para Baptismo Adultos", "Preparacao para Crisma - Adultos",
                     "1º Ano de Crisma", "2o ano de crisa", "3º Ano de Crisma", "Fase desconhecida"]
         self.assertEqual(sorted(reversed(esperado), key=ordem_fase), esperado)
+
+
+class TestMotivosSugeridos(BaseCatequese):
+    def test_settings_primeiro_depois_os_mais_usados_sem_repetidos(self):
+        from portal.catequese.utils import motivos_sugeridos
+
+        cs = [catecumeno(f"_Teste MS {i}") for i in range(4)]
+        t = turma(FASE_A, cs)
+        usos = {cs[0].name: "_Teste muito doente", cs[1].name: "_teste MUITO doente ",   # 2× (maiúsculas/espaços)
+                cs[2].name: "_Teste uma vez só", cs[3].name: "nunca apareceu"}           # 1× e repetido das Settings
+        for nome, m in usos.items():
+            frappe.db.set_value("Turma Catecumenos", {"parent": t.name, "catecumeno": nome},
+                                {"pre_avaliacao": "Permanece", "motivo_permanencia": m})
+        frappe.db.set_single_value("Catequese Settings", "motivos_permanencia", "Nunca apareceu\nIdade")
+        frappe.clear_document_cache("Catequese Settings", "Catequese Settings")
+
+        lista = motivos_sugeridos()["Permanece"]
+        self.assertEqual(lista[:2], ["Nunca apareceu", "Idade"])                 # Settings primeiro, pela ordem
+        self.assertEqual(sum(1 for m in lista if m.lower() == "nunca apareceu"), 1)
+        self.assertEqual(sum(1 for m in lista if "muito doente" in m.lower()), 1)   # usado 2×: entra uma vez
+        self.assertNotIn("_Teste uma vez só", lista)                              # usado 1×: não entra
+        self.assertIn("Desistente", motivos_sugeridos())

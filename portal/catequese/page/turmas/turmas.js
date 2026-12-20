@@ -364,7 +364,7 @@ function createTurmasApp() {
                   <span class="tu-n">{{ i + 1 }}.</span>
                   <a v-if="r.existe" :href="'/app/catecumeno/' + encodeURIComponent(r.catecumeno)">{{ r.catecumeno }}</a>
                   <span v-else class="tu-aviso" title="Este nome já não existe como catecúmeno (ver problemas acima)">{{ r.catecumeno }} ⚠</span>
-                  <button v-if="info(r).length" class="tu-info" :title="info(r).map((x) => x[0] + ': ' + x[1]).join('\n')"
+                  <button v-if="info(r).length" class="tu-info" :title="info(r).map((x) => x[0] + ': ' + x[1]).join('\\n')"
                           @click="mostrarInfo(r)">ⓘ</button>
                   <div class="tu-small tu-muted">
                     {{ r.idade ? r.idade + ' anos' : '' }}{{ r.sexo ? ' · ' + (r.sexo === 'Masculino' ? 'M' : 'F') : '' }}
@@ -758,6 +758,7 @@ function createTurmasApp() {
             primary_action(v) { feito = true; ok(v.motivo || ''); d.hide(); },
           });
           d.onhide = () => { if (!feito) cancelar(); };
+          cq.sugerir(d.fields_dict.motivo, (lista.value.motivos || {})[valor]);
           d.show();
         });
       }
@@ -823,6 +824,10 @@ function createTurmasApp() {
             if (Object.keys(alt).length) guardar({ [r.name]: alt });
           },
         });
+        // sugestões nos dois motivos da pauta (cada um aparece conforme a pré-avaliação)
+        const mot = lista.value.motivos || {};
+        cq.sugerir(d.fields_dict.motivo_permanencia, mot.Permanece);
+        cq.sugerir(d.fields_dict.motivo_desistencia, mot.Desistente);
         d.show();
       }
 

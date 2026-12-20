@@ -625,9 +625,25 @@ def get_catecumeno_field_config():
     """Returns field config and section config for the catequista portal."""
     _assert_catequista()
     return {
-        "fields":   _com_condicoes(_load_field_config()),
+        "fields":   _com_sugestoes(_com_condicoes(_load_field_config())),
         "sections": _load_section_config(),
     }
+
+
+def _com_sugestoes(campos):
+    """Junta aos motivos da pauta as sugestões (Catequese Settings + mais usados), para o portal
+    as mostrar como botões por cima do texto. O motivo continua a ser texto livre."""
+    from portal.catequese.utils import MOTIVO_DA_AVALIACAO, motivos_sugeridos
+
+    por_campo = {campo: av for av, campo in MOTIVO_DA_AVALIACAO.items()}
+    if not any(c.get("fieldname") in por_campo for c in campos):
+        return campos
+    sugestoes = motivos_sugeridos()
+    for c in campos:
+        av = por_campo.get(c.get("fieldname"))
+        if av:
+            c["sugestoes"] = sugestoes.get(av) or []
+    return campos
 
 
 _PORTAL_FIELD_SOURCES = [

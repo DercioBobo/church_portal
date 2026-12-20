@@ -27,6 +27,8 @@ PADROES = {
     "palavras_arquidiocese": "Arquidiocese, Arquidiocesano, Arquidiocesana",
     "rollover_copiar_extraordinarias": 0,
     "valor_renovacao": 0,
+    "motivos_permanencia": "Falta de comparência\nNunca apareceu\nMuitas faltas\nNão sabe as orações\nIdade",
+    "motivos_desistencia": "Nunca apareceu\nFalta de comparência\nMudou de residência\nMudou de paróquia\nNão quer continuar",
 }
 
 
@@ -44,6 +46,37 @@ def limpar_motivos(linha):
             else:
                 linha.set(campo, None)
     return linha
+
+
+def motivos_sugeridos(limite=12, minimo_usos=2):
+    """Sugestões para o motivo da pauta, por pré-avaliação: {"Permanece": [...], "Desistente": [...]}.
+    Primeiro a lista das Catequese Settings (pela ordem escrita), depois os motivos mais usados nas
+    turmas (pelo menos `minimo_usos` vezes, para não sugerir gralhas). Sem repetidos, ignorando
+    maiúsculas e acentos. O motivo continua a ser texto livre: isto só poupa a escrita."""
+    def chave(t):
+        return _sem_acentos(t).lower().strip(" .;,")
+
+    out = {}
+    for avaliacao, campo in MOTIVO_DA_AVALIACAO.items():
+        lista, vistos = [], set()
+
+        def juntar(t):
+            t = (t or "").strip()
+            if t and len(t) <= 80 and chave(t) not in vistos and len(lista) < limite:
+                vistos.add(chave(t))
+                lista.append(t)
+
+        for linha in (definicao("motivos_" + campo.split("_", 1)[1]) or "").splitlines():
+            juntar(linha)
+        usados = frappe.db.sql(f"""
+            SELECT TRIM(`{campo}`) AS m, COUNT(*) AS n FROM `tabTurma Catecumenos`
+            WHERE pre_avaliacao = %s AND IFNULL(TRIM(`{campo}`), '') != ''
+            GROUP BY TRIM(`{campo}`) HAVING COUNT(*) >= %s ORDER BY n DESC LIMIT 50""",
+            (avaliacao, minimo_usos), as_dict=True)
+        for u in usados:
+            juntar(u.m)
+        out[avaliacao] = lista
+    return out
 
 
 # Campos numéricos em que 0 significa "não preenchido" (o Frappe grava Int vazio como 0)
