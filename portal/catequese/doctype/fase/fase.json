@@ -24,6 +24,7 @@
   "periodo_do_rito",
   "fase_seguinte_transita",
   "fase_seguinte_permanece",
+  "fase_se_nao_receber",
   "column_break_ktub",
   "catecismo",
   "ordem",
@@ -395,6 +396,14 @@
    "unique": 0
   },
   {
+   "depends_on": "eval:doc.fase_de_sacramento",
+   "description": "Para onde vai quem não recebe o sacramento desta fase. Crisma: muda logo ao submeter a Preparação. Baptismo: pelo botão \"Passar quem não foi baptizado\" na Preparação submetida. Eucaristia: no apuramento do fim do ano. Quem desce fica com \"Transita automaticamente\". Ex.: 5ª Fase → 4ª Fase; 1º Ano de Aprofundamento → 5ª Fase; 3º Ano de Crisma → 2º Ano de Crisma.",
+   "fieldname": "fase_se_nao_receber",
+   "fieldtype": "Link",
+   "label": "Se não receber o sacramento → fase",
+   "options": "Fase"
+  },
+  {
    "allow_bulk_edit": 0,
    "allow_in_quick_entry": 0,
    "allow_on_submit": 0,
@@ -630,7 +639,7 @@
  "links": [],
  "make_attachments_public": 0,
  "max_attachments": 0,
- "modified": "2026-10-03 18:42:19.000000",
+ "modified": "2026-12-19 10:00:00.000000",
  "modified_by": "Administrator",
  "module": "Catequese",
  "name": "Fase",

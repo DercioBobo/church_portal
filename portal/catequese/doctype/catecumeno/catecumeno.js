@@ -95,8 +95,19 @@ frappe.ui.form.on('Catecumeno', {
         frm.set_df_property('turma', 'read_only', comTurma ? 1 : 0);
         frm.set_df_property('turma', 'description', comTurma ? __('Para mudar de turma use "Acções → Trocar de Turma".') : '');
         if (comTurma && ['Pendente', 'Activo'].includes(frm.doc.status)) {
-            frm.add_custom_button(__('Trocar de Turma'),
-                () => frappe.new_doc('Troca de Turma', { catecumeno: frm.doc.name }), __('Acções'));
+            // Turma activa → Troca de Turma; turma já encerrada (ficou preso nela) → Alocar numa turma nova
+            const nome = frm.doc.name;
+            frappe.db.get_value('Turma', frm.doc.turma, 'status').then((r) => {
+                if (frm.doc.name !== nome) return;   // entretanto abriu outro catecúmeno
+                if ((r.message || {}).status === 'Activo') {
+                    frm.add_custom_button(__('Trocar de Turma'),
+                        () => frappe.new_doc('Troca de Turma', { catecumeno: frm.doc.name }), __('Acções'));
+                } else {
+                    frm.add_custom_button(__('Alocar Turma'), () => alocar_turma(frm), __('Acções'));
+                    frm.set_intro(__('A turma {0} já está encerrada. Use "Acções → Alocar Turma" para o pôr numa turma activa.',
+                        [frm.doc.turma]), 'orange');
+                }
+            });
         }
         // Reactivar (inactivo) / Readmitir (transferido que voltou à paróquia)
         if (['Inactivo', 'Inativo'].includes(frm.doc.status)) {

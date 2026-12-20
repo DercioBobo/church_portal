@@ -5,11 +5,12 @@
   "doctype": "Fase",
   "fase_de_rito": 0,
   "fase_de_sacramento": 1,
-  "modified": "2026-03-16 10:11:39.552285",
+  "modified": "2026-12-19 10:00:00.000000",
   "name": "3º Ano de Crisma",
   "nome_da_fase": "3º Ano de Crisma",
   "ordem": 0,
-  "sacramento": "Crisma"
+  "sacramento": "Crisma",
+  "fase_se_nao_receber": "2º Ano de Crisma"
  },
  {
   "catecismo": "Cheios de Espírito Santo & CAMINHADA DA FÉ 4",
@@ -55,11 +56,12 @@
   "fase_de_sacramento": 1,
   "fase_seguinte_permanece": "2º Ano de Aprofundamento",
   "fase_seguinte_transita": "1º Ano de Crisma",
-  "modified": "2026-03-16 10:12:14.791999",
+  "modified": "2026-12-19 10:00:00.000000",
   "name": "1º Ano de Aprofundamento",
   "nome_da_fase": "1º Ano de Aprofundamento",
   "ordem": 0,
-  "sacramento": "Eucaristia"
+  "sacramento": "Eucaristia",
+  "fase_se_nao_receber": "5ª Fase"
  },
  {
   "catecismo": "Cheios de Espírito Santo & Eu cresço na Família de Jesus & Eu desempenho uma função na família de Jesus ",
@@ -94,14 +96,15 @@
   "fase_de_rito": 1,
   "fase_de_sacramento": 1,
   "fase_seguinte_transita": "1º Ano de Aprofundamento",
-  "modified": "2026-02-27 12:23:27.900717",
+  "modified": "2026-12-19 10:00:00.000000",
   "name": "3º Ano de Catecumenato",
   "nome_da_fase": "3º Ano de Catecumenato",
   "observacoes": "Mesmos da 5a Fase",
   "ordem": 0,
   "periodo_do_rito": "III à V Domingo da Quaresma",
   "rito": "Escrutinio",
-  "sacramento": "Baptismo"
+  "sacramento": "Baptismo",
+  "fase_se_nao_receber": "2º Ano de Catecumenato"
  },
  {
   "catecismo": "Quero Ser Feliz & A CAMINHADA DE FÉ 2",
@@ -138,13 +141,14 @@
   "fase_de_rito": 1,
   "fase_de_sacramento": 1,
   "fase_seguinte_transita": "1º Ano de Aprofundamento",
-  "modified": "2026-03-16 10:24:39.185558",
+  "modified": "2026-12-19 10:00:00.000000",
   "name": "5ª Fase",
   "nome_da_fase": "5ª Fase",
   "ordem": 0,
   "periodo_do_rito": "III à V Domingo da Quaresma",
   "rito": "Escrutinio",
-  "sacramento": "Baptismo"
+  "sacramento": "Baptismo",
+  "fase_se_nao_receber": "4ª Fase"
  },
  {
   "catecismo": "Caminhai Connosco Senhor",

@@ -30,6 +30,7 @@
   "pre_avaliacao",
   "motivo_permanencia",
   "motivo_desistencia",
+  "transita_automatico",
   "nr_de_faltas",
   "renovacao",
   "valor_renovacao",
@@ -636,6 +637,14 @@
    "label": "Motivo de desistência"
   },
   {
+   "default": "0",
+   "description": "Desceu de fase porque não recebeu o sacramento (ver Observações). No apuramento transita sempre, com os colegas.",
+   "fieldname": "transita_automatico",
+   "fieldtype": "Check",
+   "label": "Transita automaticamente",
+   "read_only": 1
+  },
+  {
    "allow_bulk_edit": 0,
    "allow_in_quick_entry": 0,
    "allow_on_submit": 0,
@@ -893,7 +902,7 @@
  "links": [],
  "make_attachments_public": 0,
  "max_attachments": 0,
- "modified": "2026-12-16 18:00:00.000000",
+ "modified": "2026-12-19 10:00:00.000000",
  "modified_by": "Administrator",
  "module": "Catequese",
  "name": "Turma Catecumenos",

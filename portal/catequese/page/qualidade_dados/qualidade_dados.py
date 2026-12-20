@@ -182,14 +182,69 @@ def _cat_varias_turmas():
         GROUP BY c.name HAVING COUNT(DISTINCT t.name) > 1 ORDER BY c.name""")
 
 
-@verificacao("cat_turma_inactiva", "Catecúmenos", "Activos numa turma inactiva",
-             "Catecúmeno activo cujo registo aponta para uma turma já inactiva.",
-             "Catecumeno", ["turma", "fase"])
+@verificacao("cat_turma_inactiva", "Catecúmenos", "Activos presos numa turma inactiva",
+             "O registo aponta para uma turma já encerrada (ex.: ficaram de fora de um apuramento antigo). "
+             "A correcção põe-nos à espera de turma (Pendente, sem turma, mesma fase): depois aloque-os em "
+             "\"Alocar Turma\" no catecúmeno ou na Alocação em Massa.",
+             "Catecumeno", ["turma", "fase", "ano_da_turma"],
+             {"accao": "libertar_da_turma", "rotulo": "Pôr à espera de turma (Pendente)"})
 def _cat_turma_inactiva():
     return _sql("""
-        SELECT c.name, c.turma, c.fase FROM `tabCatecumeno` c
+        SELECT c.name, c.turma, c.fase, t.ano_lectivo AS ano_da_turma FROM `tabCatecumeno` c
         JOIN `tabTurma` t ON t.name = c.turma
-        WHERE c.status = 'Activo' AND t.status != 'Activo' ORDER BY c.turma, c.name""")
+        WHERE c.status IN ('Activo', 'Pendente') AND t.status != 'Activo' ORDER BY c.turma, c.name""")
+
+
+@verificacao("cat_fora_da_lista", "Catecúmenos", "Fora da lista da sua turma",
+             "O registo diz que está numa turma activa, mas a lista dessa turma não o tem "
+             "(o catequista não o vê e o apuramento deixava-o de fora).",
+             "Catecumeno", ["turma", "fase"],
+             {"accao": "acrescentar_a_turma", "rotulo": "Acrescentar à lista da turma"})
+def _cat_fora_da_lista():
+    return _sql("""
+        SELECT c.name, c.turma, c.fase FROM `tabCatecumeno` c
+        JOIN `tabTurma` t ON t.name = c.turma AND t.status = 'Activo'
+        WHERE c.status IN ('Activo', 'Pendente') AND NOT EXISTS (
+            SELECT 1 FROM `tabTurma Catecumenos` tc
+            WHERE tc.parent = c.turma AND tc.parenttype = 'Turma' AND tc.catecumeno = c.name)
+        ORDER BY c.turma, c.name""")
+
+
+def _parecido(nome, candidatos):
+    """O candidato com nome quase igual a `nome`, se houver um só claramente melhor (senão None)."""
+    import difflib
+    alvo = _norm(nome)
+    notas = sorted(((difflib.SequenceMatcher(None, alvo, _norm(c)).ratio(), c) for c in candidatos), reverse=True)
+    if notas and notas[0][0] >= 0.85 and (len(notas) == 1 or notas[0][0] - notas[1][0] >= 0.05):
+        return notas[0][1]
+    return None
+
+
+@verificacao("cat_nome_antigo_na_turma", "Catecúmenos", "Nome antigo na lista da turma",
+             "A lista da turma tem um nome que já não existe como catecúmeno (ex.: o nome foi corrigido "
+             "depois). Ao abrir a linha o nome desaparece e o catequista não vê o catecúmeno. A correcção "
+             "troca pelo nome sugerido (ou retira a linha, se esse nome já estiver na turma). "
+             "Sem sugestão: corrija à mão na turma.",
+             "Turma Catecumenos", ["turma", "nome_antigo", "sugestao"],
+             {"accao": "corrigir_nome_antigo", "rotulo": "Usar o nome sugerido"},
+             link={"doctype": "Turma", "campo": "turma"}, nome="nome_antigo")
+def _cat_nome_antigo_na_turma():
+    linhas = _sql("""
+        SELECT tc.name, tc.parent AS turma, tc.catecumeno AS nome_antigo FROM `tabTurma Catecumenos` tc
+        LEFT JOIN `tabCatecumeno` c ON c.name = tc.catecumeno
+        WHERE tc.parenttype = 'Turma' AND IFNULL(tc.catecumeno, '') != '' AND c.name IS NULL
+        ORDER BY tc.parent, tc.catecumeno""")
+    if not linhas:
+        return []
+    todos = _sql("SELECT name, turma FROM `tabCatecumeno`")
+    por_turma = {}
+    for c in todos:
+        por_turma.setdefault(c.turma, []).append(c.name)
+    nomes = [c.name for c in todos]
+    for l in linhas:
+        # primeiro entre quem diz estar nesta turma; depois entre todos
+        l.sugestao = _parecido(l.nome_antigo, por_turma.get(l.turma, [])) or _parecido(l.nome_antigo, nomes) or ""
+    return linhas
 
 
 @verificacao("cat_saiu_mas_na_turma", "Catecúmenos", "Saíram, mas continuam na lista da turma",
@@ -532,6 +587,47 @@ def _recalcular_idade(nomes, chave):
     return n
 
 
+def _libertar_da_turma(nomes, chave):
+    """Presos numa turma encerrada → Pendentes sem turma (a turma antiga fica como histórico)."""
+    linhas = _linhas(chave)
+    for nome in nomes:
+        if nome in linhas:
+            frappe.db.set_value("Catecumeno", nome, {"turma": None, "status": "Pendente"})
+    return len([n for n in nomes if n in linhas])
+
+
+def _acrescentar_a_turma(nomes, chave):
+    from portal.catequese.turma import adicionar_a_turma
+    linhas = _linhas(chave)
+    por_turma = {}
+    for nome in nomes:
+        if nome in linhas:
+            por_turma.setdefault(linhas[nome].turma, []).append(frappe.get_doc("Catecumeno", nome))
+    for turma, docs in por_turma.items():
+        adicionar_a_turma(turma, docs)
+    return sum(len(d) for d in por_turma.values())
+
+
+def _corrigir_nome_antigo(nomes, chave):
+    linhas = _linhas(chave)
+    n = 0
+    tocadas = set()
+    for nome in nomes:
+        l = linhas.get(nome)
+        if not l or not l.sugestao:
+            continue
+        if frappe.db.exists("Turma Catecumenos", {"parent": l.turma, "parenttype": "Turma",
+                                                  "catecumeno": l.sugestao}):
+            frappe.db.delete("Turma Catecumenos", {"name": nome})   # o nome certo já lá está
+        else:
+            frappe.db.set_value("Turma Catecumenos", nome, "catecumeno", l.sugestao, update_modified=False)
+        tocadas.add(l.turma)
+        n += 1
+    for t in tocadas:
+        frappe.db.set_value("Turma", t, "modified", frappe.utils.now(), update_modified=False)
+    return n
+
+
 def _inativar_na_turma(nomes, chave):
     for nome in nomes:
         frappe.db.set_value("Turma Catecumenos", nome, "estado", "Inativo")
@@ -596,6 +692,9 @@ ACCOES = {
     "alinhar_fase": _alinhar_fase,
     "recalcular_idade": _recalcular_idade,
     "inativar_na_turma": _inativar_na_turma,
+    "libertar_da_turma": _libertar_da_turma,
+    "acrescentar_a_turma": _acrescentar_a_turma,
+    "corrigir_nome_antigo": _corrigir_nome_antigo,
     "marcar_anteriores": _marcar_anteriores,
     "marcar_crisma": _marcar_crisma,
     "baptismo_do_livro": _do_livro("Baptismo"),

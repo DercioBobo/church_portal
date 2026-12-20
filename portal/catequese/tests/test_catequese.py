@@ -1080,6 +1080,105 @@ class TestApuramento(BaseCatequese):
         self.assertEqual(_distribuir_em_turmas([], 20, 25, 30), [])
 
 
+class TestNaoRecebeuSacramento(BaseCatequese):
+    """Quem não recebe o sacramento desce para a fase "Se não receber" e depois transita com o grupo."""
+
+    def preparacao(self, sac, linhas):
+        doc = frappe.get_doc({"doctype": "Preparacao do Sacramento", "sacramento": sac,
+                              "ano_lectivo": ANO, "data_do_sacramento": f"{ANO}-06-07"})
+        for linha in linhas:
+            doc.append("candidatos_sacramento_table", linha)
+        return doc.insert()
+
+    def apuramento(self, origem, resultados):
+        return frappe.get_doc({
+            "doctype": "Apuramento de Turmas", "ano_lectivo_actual": ANO, "ano_lectivo_seguinte": ANO_SEGUINTE,
+            "fase_actual": origem.fase, "tamanho_minimo": 2, "tamanho_ideal": 3, "tamanho_maximo": 4,
+            "apuramento_turmas": [{"turma": origem.name, "incluir": 1}],
+            "apuramento_item": [{"catecumeno": n, "resultado": r, "status": "Activo", "turma_nome": origem.name}
+                                for n, r in resultados.items()],
+        }).insert()
+
+    def test_crisma_nao_recebido_desce_e_transita_no_apuramento(self):
+        sacramento("Crisma")
+        f2 = fase("_Teste NR Crisma 2")
+        f3 = fase("_Teste NR Crisma 3", fase_de_sacramento=1, sacramento="Crisma", fase_se_nao_receber=f2)
+        frappe.db.set_value("Fase", f2, "fase_seguinte_transita", f3)
+        sim, nao = catecumeno("_Teste NR Crismado"), catecumeno("_Teste NR Nao Crismado")
+        colega = catecumeno("_Teste NR Colega 2")
+        t3 = turma(f3, [sim, nao])
+        t2 = turma(f2, [colega])
+
+        self.preparacao("Crisma", [
+            {"catecumeno": sim.name},
+            {"catecumeno": nao.name, "situacao": "Não vai receber", "motivo_nao_recebe": "Faltas"},
+        ]).submit()
+
+        # passou logo para o 2º ano, marcado para transitar
+        self.assertEqual(frappe.db.get_value("Catecumeno", nao.name, ["turma", "fase"]), (t2.name, f2))
+        self.assertNotIn(nao.name, nomes_na_turma(t3.name))
+        linha = frappe.db.get_value("Turma Catecumenos", {"parent": t2.name, "catecumeno": nao.name},
+                                    ["transita_automatico", "pre_avaliacao"], as_dict=True)
+        self.assertEqual((linha.transita_automatico, linha.pre_avaliacao), (1, "Transita"))
+
+        # no apuramento do 2º ano transita para o 3º mesmo com "Permanece"; o colega fica
+        self.apuramento(t2, {nao.name: "Permanece", colega.name: "Permanece"}).submit()
+        self.assertEqual(frappe.db.get_value("Catecumeno", nao.name, "fase"), f3)
+        self.assertEqual(frappe.db.get_value("Catecumeno", colega.name, "fase"), f2)
+
+    def test_baptismo_so_desce_pelo_botao(self):
+        sacramento("Baptismo")
+        f4 = fase("_Teste NR Fase 4")
+        f5 = fase("_Teste NR Fase 5 Bap", fase_de_sacramento=1, sacramento="Baptismo", fase_se_nao_receber=f4)
+        sim, nao = catecumeno("_Teste NR Baptizado", baptismo=0), catecumeno("_Teste NR Nao Baptizado", baptismo=0)
+        t5 = turma(f5, [sim, nao], catequista=None)
+        t4 = turma(f4, [catecumeno("_Teste NR Colega 4")])
+
+        prep = self.preparacao("Baptismo", [
+            {"catecumeno": sim.name, "turma": t5.name},
+            {"catecumeno": nao.name, "turma": t5.name, "situacao": "Não vai receber", "motivo_nao_recebe": "Faltas"},
+        ])
+        prep.submit()
+        self.assertEqual(frappe.db.get_value("Catecumeno", nao.name, "turma"), t5.name)   # submeter não mexe
+
+        prep.reload()
+        prep.descer_quem_nao_recebeu()
+        self.assertEqual(frappe.db.get_value("Catecumeno", nao.name, ["turma", "fase"]), (t4.name, f4))
+        self.assertEqual(frappe.db.get_value("Turma Catecumenos", {"parent": t4.name, "catecumeno": nao.name},
+                                             "transita_automatico"), 1)
+        self.assertEqual(prep.descer_quem_nao_recebeu(), {"movidos": [], "sem_turma": []})   # não repete
+
+    def test_sem_eucaristia_no_apuramento_vai_para_a_fase_indicada(self):
+        sacramento("Eucaristia")
+        f5 = fase("_Teste NR Fase 5")
+        fa = fase("_Teste NR Aprof 1", fase_de_sacramento=1, sacramento="Eucaristia",
+                  fase_seguinte_transita=FASE_B, fase_se_nao_receber=f5)
+        com = catecumeno("_Teste NR Com Euc", baptismo=1, eucaristia=1)
+        sem = catecumeno("_Teste NR Sem Euc", baptismo=1, eucaristia=0)
+        origem = turma(fa, [com, sem])
+
+        self.apuramento(origem, {com.name: "Transita", sem.name: "Transita"}).submit()
+
+        self.assertEqual(frappe.db.get_value("Catecumeno", com.name, "fase"), FASE_B)
+        nova = frappe.db.get_value("Catecumeno", sem.name, ["turma", "fase"], as_dict=True)
+        self.assertEqual(nova.fase, f5)
+        self.assertEqual(frappe.db.get_value("Turma", nova.turma, "ano_lectivo"), ANO_SEGUINTE)
+        self.assertEqual(frappe.db.get_value("Turma Catecumenos", {"parent": nova.turma, "catecumeno": sem.name},
+                                             "transita_automatico"), 1)
+
+    def test_apuramento_nao_deixa_ninguem_da_turma_de_fora(self):
+        from portal.catequese.apuramento_turmas import carregar_catecumenos_das_turmas
+
+        c, esquecido = catecumeno("_Teste NR Na Lista"), catecumeno("_Teste NR Esquecido")
+        origem = turma(fase("_Teste NR Fase Esq", fase_seguinte_transita=FASE_B), [c])
+        frappe.db.set_value("Catecumeno", esquecido.name, "turma", origem.name)   # registo sim, lista não
+
+        nomes = {x["catecumeno"] for x in carregar_catecumenos_das_turmas(
+            json.dumps([{"turma": origem.name, "incluir": 1}]))}
+        self.assertEqual(nomes, {c.name, esquecido.name})
+        self.assertRaises(frappe.ValidationError, self.apuramento(origem, {c.name: "Transita"}).submit)
+
+
 # ── Link para encarregados ────────────────────────────────────────────────────
 
 class TestLinkEncarregados(BaseCatequese):
@@ -1447,17 +1546,38 @@ class TestCatecumenosLivres(BaseCatequese):
 
 
 class TestLigacoesPartidas(BaseCatequese):
+    """Restos de movimentos antigos, na página Qualidade dos Dados."""
+
     def test_nome_antigo_na_turma(self):
-        from portal.catequese.manutencao import fora_da_lista, ligacoes_partidas
+        from portal.catequese.page.qualidade_dados.qualidade_dados import corrigir, get_registos
 
         c = catecumeno("_Teste Dercio Bobo")
         t = turma(FASE_A, [c])
         linha = frappe.db.get_value("Turma Catecumenos", {"parent": t.name, "catecumeno": c.name}, "name")
         frappe.db.set_value("Turma Catecumenos", linha, "catecumeno", "_Teste Derrcio Bobo", update_modified=False)
 
-        p = next(p for p in ligacoes_partidas() if p.linha == linha)
-        self.assertEqual((p.documento, p.nome_antigo, p.sugestao), (t.name, "_Teste Derrcio Bobo", c.name))
-        self.assertIn(c.name, {f.catecumeno for f in fora_da_lista()})   # a turma não o tem com o nome certo
+        l = next(r for r in get_registos("cat_nome_antigo_na_turma") if r.name == linha)
+        self.assertEqual((l.turma, l.nome_antigo, l.sugestao), (t.name, "_Teste Derrcio Bobo", c.name))
+        self.assertIn(c.name, {r.name for r in get_registos("cat_fora_da_lista")})   # a turma não o tem
+
+        corrigir("cat_nome_antigo_na_turma", json.dumps([linha]))
+        self.assertEqual(nomes_na_turma(t.name), {c.name})
+        self.assertNotIn(c.name, {r.name for r in get_registos("cat_fora_da_lista")})
+
+    def test_fora_da_lista_e_preso_em_turma_inactiva(self):
+        from portal.catequese.page.qualidade_dados.qualidade_dados import corrigir, get_registos
+
+        fora = catecumeno("_Teste QD Fora Lista")
+        t = turma(FASE_A)
+        frappe.db.set_value("Catecumeno", fora.name, "turma", t.name)
+        corrigir("cat_fora_da_lista", json.dumps([fora.name]))
+        self.assertIn(fora.name, nomes_na_turma(t.name))
+
+        preso = catecumeno("_Teste QD Preso")
+        turma(FASE_A, [preso], status="Inactivo")
+        self.assertIn(preso.name, {r.name for r in get_registos("cat_turma_inactiva")})
+        corrigir("cat_turma_inactiva", json.dumps([preso.name]))
+        self.assertEqual(frappe.db.get_value("Catecumeno", preso.name, ["turma", "status"]), (None, "Pendente"))
 
 
 class TestRenovacaoSemValor(BaseCatequese):

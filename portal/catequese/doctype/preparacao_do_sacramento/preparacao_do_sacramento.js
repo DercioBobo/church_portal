@@ -556,8 +556,28 @@ frappe.ui.form.on('Preparacao do Sacramento', {
         if (!frm.is_new()) {
             frm.add_custom_button(__('Gerir na página'), () => ps_abrir_pagina(frm)).addClass('btn-primary');
         }
+        ps_botao_descer(frm);
     },
 });
+
+// Baptismo submetido: quem não foi baptizado passa, quando a coordenação decidir, para a fase
+// "Se não receber o sacramento" (ex.: 5ª → 4ª Fase) e transita automaticamente no apuramento.
+// (No Crisma isto acontece logo ao submeter.)
+function ps_botao_descer(frm) {
+    const d = frm.doc;
+    if (d.docstatus !== 1 || d.sacramento !== 'Baptismo' || d.tipo === 'Extraordinário' || d.tipo === '2ª oportunidade') return;
+    const nao = (d.candidatos_sacramento_table || []).filter(r => r.catecumeno && r.situacao === 'Não vai receber');
+    if (!nao.length) return;
+    frm.add_custom_button(__('Passar quem não foi baptizado para a fase anterior'), () => {
+        frappe.confirm(
+            __('Os {0} candidato(s) que não foram baptizados passam para uma turma da fase indicada na Fase '
+               + '("Se não receber o sacramento", ex.: 4ª Fase) deste ano, e no apuramento transitam '
+               + 'automaticamente com essa turma. Quem já passou não é movido outra vez. Continuar?', [nao.length]),
+            () => frm.call({ doc: d, method: 'descer_quem_nao_recebeu', freeze: true,
+                             freeze_message: __('A passar...') }).then(() => frm.reload_doc())
+        );
+    });
+}
 
 ['ficha', 'documentos_padrinhos', 'valor_ofertorio', 'valor_cracha', 'valor_accao_gracas', 'valor_fotos', 'situacao']
     .forEach((campo) => frappe.ui.form.on('Candidatos ao Sacramento Table', { [campo]: (frm) => ps_resumo(frm) }));

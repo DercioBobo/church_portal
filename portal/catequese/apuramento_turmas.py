@@ -75,16 +75,30 @@ def carregar_catecumenos_das_turmas(turmas_json):
         return []
     
     todos_catecumenos = []
-    
+
     for t in turmas_a_processar:
         turma_nome = t.get("turma")
-        
+
         turma_doc = frappe.get_doc("Turma", turma_nome)
-        
+
         if turma_doc.status != "Activo":
             continue
-        
+
         lista = turma_doc.get("lista_catecumenos") or []
+        na_lista = {r.catecumeno for r in lista}
+
+        # Catecúmenos desta turma (pelo registo) que faltam na lista: entram, sem resultado
+        for c in frappe.get_all("Catecumeno", filters={"turma": turma_nome, "status": ["in", ["Activo", "Pendente"]]},
+                                fields=["name", "nome_completo", "status", "encarregado", "contacto",
+                                        "data_de_nascimento", "idade", "sexo"]):
+            if c.name in na_lista:
+                continue
+            todos_catecumenos.append({
+                "catecumeno": c.name, "nome_catecumeno": c.nome_completo or c.name, "turma_nome": turma_nome,
+                "status": "Activo", "encarregado": c.encarregado, "contacto": c.contacto,
+                "data_de_nascimento": c.data_de_nascimento, "idade": c.idade, "sexo": c.sexo,
+                "resultado": "",
+            })
         # Estado actual de cada catecúmeno (os que já saíram não entram)
         info = {c.name: c for c in frappe.get_all(
             "Catecumeno", filters={"name": ["in", [r.catecumeno for r in lista if r.catecumeno] or [""]]},
@@ -105,8 +119,11 @@ def carregar_catecumenos_das_turmas(turmas_json):
             if status_lower in ["inactivo", "inativo", "desistente"]:
                 continue
             
-            # Buscar resultado da tabela original (campo pre_avaliacao)
+            # Buscar resultado da tabela original (campo pre_avaliacao);
+            # quem desceu por não receber o sacramento transita sempre
             resultado_original = cat.get("pre_avaliacao") or ""
+            if cat.get("transita_automatico") and resultado_original != "Desistente":
+                resultado_original = "Transita"
             
             todos_catecumenos.append({
                 "catecumeno": catecumeno_id,
@@ -199,32 +216,45 @@ def preview_distribuicao(apuramento_items_json, tamanho_min=None, tamanho_ideal=
     """
     import json
     
+    from portal.catequese import descer_fase
+
     items = json.loads(apuramento_items_json)
-    
+
     padrao = tamanhos_turma()
     tamanho_min = int(tamanho_min or padrao[0])
     tamanho_ideal = int(tamanho_ideal or padrao[1])
     tamanho_max = int(tamanho_max or padrao[2])
-    
+
+    # Mesmas regras da submissão: sem o sacramento da fase → fase "Se não receber";
+    # "Transita automaticamente" → transita
+    turmas_origem = list({i.get("turma_nome") for i in items if i.get("turma_nome")})
+    fase_actual = frappe.db.get_value("Turma", turmas_origem[0], "fase") if turmas_origem else None
+    sacramento, fase_descem = descer_fase.regra_da_fase(fase_actual)
+    sem_sacramento = descer_fase.sem_sacramento([i.get("catecumeno") for i in items], sacramento)
+    automaticos = descer_fase.transitam_automaticamente(turmas_origem)
+
     # Separar por resultado
     transitam = []
     permanecem = []
     sem_resultado = []
-    
+    descem = []
+
     for item in items:
         resultado = (item.get("resultado") or "").strip()
         status = (item.get("status") or "").lower()
-        
+
         # Ignorar inactivos
         if status in ["inactivo", "inativo", "desistente"]:
             continue
-        
-        if resultado == "Transita":
+
+        if resultado == "Desistente":
+            continue  # fica Inactivo no apuramento
+        if resultado and item.get("catecumeno") in sem_sacramento:
+            descem.append(item)
+        elif resultado == "Transita" or (resultado and item.get("catecumeno") in automaticos):
             transitam.append(item)
         elif resultado == "Permanece":
             permanecem.append(item)
-        elif resultado == "Desistente":
-            continue  # fica Inactivo no apuramento
         else:
             sem_resultado.append(item)
     
@@ -333,15 +363,32 @@ def preview_distribuicao(apuramento_items_json, tamanho_min=None, tamanho_ideal=
                     })
                     numero += 1
     
+    # Sem o sacramento: turmas dessa fase no ano seguinte (se existirem) ou turmas novas
+    turmas_descem = []
+    if descem:
+        existentes = frappe.get_all("Turma", filters={
+            "ano_lectivo": ano_lectivo_seguinte, "fase": fase_descem, "status": "Activo"}, pluck="name",
+            order_by="name asc") if ano_lectivo_seguinte else []
+        if existentes:
+            turmas_descem = [{"numero": 1, "tipo": "Descem", "catecumenos": sorted(descem, key=lambda x: x.get("catecumeno") or ""),
+                              "origens": {"→ turmas existentes: " + ", ".join(existentes): len(descem)}}]
+        else:
+            turmas_descem = distribuir_em_turmas(sorted(descem, key=lambda x: x.get("catecumeno") or ""),
+                                                 tamanho_min, tamanho_ideal, tamanho_max, "Descem")
+
     return {
         "turmas_transitam": turmas_transitam,
         "turmas_permanecem": turmas_permanecem,
+        "turmas_descem": turmas_descem,
+        "fase_descem": fase_descem,
+        "sacramento": sacramento,
         "turmas_existentes_info": turmas_existentes_info,
         "totais": {
             "transitam": len(transitam),
             "permanecem": len(permanecem),
+            "descem": len(descem),
             "sem_resultado": len(sem_resultado),
-            "total": len(transitam) + len(permanecem)
+            "total": len(transitam) + len(permanecem) + len(descem)
         },
         "sem_resultado": [s.get("catecumeno") for s in sem_resultado]
     }

@@ -367,7 +367,8 @@ frappe.ui.form.on('Apuramento de Turmas', {
                     fase_para_permanecem,
                     frm.doc.ano_lectivo_seguinte,
                     turmas_origem,
-                    totais
+                    totais,
+                    { turmas: data.turmas_descem || [], fase: data.fase_descem, sacramento: data.sacramento }
                 );
 
                 // Mostrar no dialog
@@ -392,7 +393,8 @@ frappe.ui.form.on('Apuramento de Turmas', {
                 // Actualizar campo HTML e totais
                 frm.set_df_property('preview_html', 'options', html);
                 frm.set_value('total_catecumenos', totais.total || 0);
-                frm.set_value('turmas_previstas', turmas_transitam.length + turmas_permanecem.length);
+                frm.set_value('turmas_previstas', turmas_transitam.length + turmas_permanecem.length
+                    + (data.turmas_descem || []).length);
             }
         });
     }
@@ -423,9 +425,10 @@ function actualizar_contagem(frm) {
 }
 
 // Função para gerar HTML de pré-visualização
-function gerar_html_preview(turmas_transitam, turmas_permanecem, fase_seguinte, fase_permanece, ano_seguinte, turmas_origem, totais) {
+function gerar_html_preview(turmas_transitam, turmas_permanecem, fase_seguinte, fase_permanece, ano_seguinte, turmas_origem, totais, descem) {
 
-    let total_turmas = turmas_transitam.length + turmas_permanecem.length;
+    descem = descem || { turmas: [] };
+    let total_turmas = turmas_transitam.length + turmas_permanecem.length + descem.turmas.length;
 
     let html = `
         <style>
@@ -580,6 +583,17 @@ function gerar_html_preview(turmas_transitam, turmas_permanecem, fase_seguinte, 
     } else {
         turmas_permanecem.forEach(function (turma) {
             html += gerar_turma_card(turma, ano_seguinte, fase_permanece, 'permanecem', 'P');
+        });
+    }
+
+    // Secção: sem o sacramento da fase → fase "Se não receber" (Fase), transitam automaticamente depois
+    if (descem.turmas.length) {
+        let n = totais.descem || 0;
+        html += `<div class="section-title" style="background:#f8d7da;color:#721c24;">
+            🔴 Sem ${frappe.utils.escape_html(descem.sacramento || 'sacramento')} → ${frappe.utils.escape_html(descem.fase || '')}
+            (${n} catecúmeno${n !== 1 ? 's' : ''}) — no apuramento seguinte transitam automaticamente</div>`;
+        descem.turmas.forEach(function (turma) {
+            html += gerar_turma_card(turma, ano_seguinte, descem.fase, 'permanecem', 'S');
         });
     }
 

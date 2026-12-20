@@ -6,7 +6,7 @@ from frappe import _
 from frappe.model.document import Document
 from frappe.utils import add_to_date, get_datetime, get_url, now_datetime
 
-from portal.catequese import livros, sincronizacao
+from portal.catequese import descer_fase, livros, sincronizacao
 from portal.catequese.utils import definicao, nome_com_serie, valores_sacramento
 
 NAO_RECEBE = "Não vai receber"
@@ -133,6 +133,58 @@ class PreparacaodoSacramento(Document):
         if falharam:
             self.add_comment("Info", _("Não receberam o sacramento ({0}): {1}").format(
                 len(falharam), ", ".join(f"{nome_candidato(r)} ({r.motivo_nao_recebe})" for r in falharam)))
+            # Crisma: quem não foi crismado passa logo para o 2º Ano de Crisma.
+            # Baptismo: não é automático — botão "Passar quem não recebeu" (descer_quem_nao_recebeu).
+            if self._pode_descer() and self.sacramento == "Crisma":
+                self._descer_quem_nao_recebeu(falharam)
+
+    def _pode_descer(self):
+        return not self.e_extraordinaria() and self.tipo != "2ª oportunidade" and self.sacramento in ("Baptismo", "Crisma")
+
+    @frappe.whitelist()
+    def descer_quem_nao_recebeu(self):
+        """Botão na Preparação submetida: quem não recebeu passa para a fase "Se não receber"
+        (ex.: 5ª → 4ª Fase). Quem já passou não é movido outra vez."""
+        self.check_permission("write")
+        if self.docstatus != 1 or not self._pode_descer():
+            frappe.throw(_("Só numa Preparação de Baptismo ou Crisma submetida."))
+        falharam = [r for r in self.candidatos_sacramento_table if r.catecumeno and nao_recebe(r)]
+        movidos, sem_turma = self._descer_quem_nao_recebeu(falharam)
+        if not movidos and not sem_turma:
+            frappe.msgprint(_("Não há ninguém para passar (já passaram, ou a fase deles não tem "
+                              "\"Se não receber o sacramento → fase\")."))
+        return {"movidos": movidos, "sem_turma": sem_turma}
+
+    def _descer_quem_nao_recebeu(self, falharam):
+        """Quem não recebeu passa para a fase "Se não receber" da sua fase (ex.: 5ª → 4ª Fase,
+        3º → 2º Ano de Crisma) e transita automaticamente no apuramento — ver catequese/descer_fase.py."""
+        por_destino = {}
+        for r in falharam:
+            if not r.catecumeno:
+                continue
+            c = frappe.db.get_value("Catecumeno", r.catecumeno, ["fase", "status"], as_dict=True)
+            if not c or c.status not in ("Activo", "Pendente"):
+                continue
+            sacramento, destino = descer_fase.regra_da_fase(c.fase)
+            if sacramento == self.sacramento:
+                por_destino.setdefault(destino, []).append(r.catecumeno)
+
+        movidos, sem_turma = [], []
+        for destino, nomes in por_destino.items():
+            m, s = descer_fase.descer(nomes, destino, self.ano_lectivo, self.sacramento)
+            movidos += [f"{n} → {t}" for n, t in m]
+            sem_turma += [f"{n} ({destino})" for n in s]
+
+        if movidos:
+            texto = _("Não receberam e passaram para a fase anterior (transitam automaticamente no apuramento): {0}"
+                      ).format(", ".join(movidos))
+            self.add_comment("Info", texto)
+            frappe.msgprint(texto)
+        if sem_turma:
+            frappe.msgprint(_("Não há turma activa em {0} para: {1}. Ficaram na turma actual; crie a turma e "
+                              "carregue de novo no botão (ou o apuramento trata deles no fim do ano).").format(
+                self.ano_lectivo, ", ".join(sem_turma)), indicator="orange")
+        return movidos, sem_turma
 
     def _data(self, row):
         return row.date or self.data_do_sacramento

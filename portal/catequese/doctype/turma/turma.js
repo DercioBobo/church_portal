@@ -134,7 +134,10 @@ frappe.ui.form.on('Turma', {
     onload(frm) {
         frm.set_query('catecumeno', 'lista_catecumenos', () => ({
             query: 'portal.catequese.queries.catecumenos_livres',
-            filters: { excluir: (frm.doc.lista_catecumenos || []).map(r => r.catecumeno).filter(Boolean) },
+            filters: {
+                excluir: (frm.doc.lista_catecumenos || []).map(r => r.catecumeno).filter(Boolean),
+                fase: frm.doc.fase || '',   // os desta fase primeiro
+            },
         }));
     },
 });

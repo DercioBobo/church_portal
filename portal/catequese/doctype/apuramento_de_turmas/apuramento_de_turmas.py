@@ -7,6 +7,9 @@ As regras são as mesmas da pré-visualização (apuramento_turmas.preview_distr
 - Permanecem → na fase "Permanece" (ou a actual): "Adicionar às Turmas Existentes" do ano seguinte
   (a mais pequena primeiro) ou, se não houver nenhuma / se escolhido, turmas novas.
 - Desistentes → Catecúmeno Inactivo, linha "Inativo" na turma antiga, sem turma nova.
+- Sem o sacramento da fase (ex.: 1º Ano de Aprofundamento sem Eucaristia) → fase "Se não receber"
+  da Fase (ex.: 5ª Fase), seja qual for a pauta — ver catequese/descer_fase.py.
+- "Transita automaticamente" na turma (desceram por não receber o sacramento) → transitam sempre.
 - As turmas apuradas passam a Inactivo.
 CANCELAR desfaz tudo (ver on_cancel).
 """
@@ -14,6 +17,7 @@ CANCELAR desfaz tudo (ver on_cancel).
 import frappe
 from frappe.model.document import Document
 
+from portal.catequese import descer_fase
 from portal.catequese.utils import tamanhos_turma
 
 TABELA_TURMA = "lista_catecumenos"
@@ -96,6 +100,21 @@ class ApuramentodeTurmas(Document):
                          "Defina Transita, Permanece ou Desistente para todos.")
 
         lista = [i.get("catecumeno") for i in itens if i.get("catecumeno")]
+
+        # Ninguém das turmas fica de fora (senão ficava preso na turma encerrada, sem turma nova):
+        # catecúmenos cujo registo diz uma destas turmas mas que nem estão na lista dela
+        # (os marcados "Inativo" na lista saíram de propósito e não contam)
+        esquecidos = [n for n in frappe.db.sql_list("""
+            SELECT c.name FROM `tabCatecumeno` c
+            WHERE c.turma IN %(turmas)s AND c.status IN ('Activo', 'Pendente')
+              AND NOT EXISTS (SELECT 1 FROM `tabTurma Catecumenos` tc
+                              WHERE tc.parent = c.turma AND tc.parenttype = 'Turma' AND tc.catecumeno = c.name)
+        """, {"turmas": tuple(turmas)}) if n not in lista]
+        if esquecidos:
+            frappe.throw("Estes catecúmenos são das turmas a apurar mas não estão na lista do apuramento "
+                         "(carregue de novo os catecúmenos): " + ", ".join(esquecidos[:10])
+                         + (f" e mais {len(esquecidos) - 10}." if len(esquecidos) > 10 else ""))
+
         vistos, duplicados = set(), []
         for c in lista:
             if c in vistos and c not in duplicados:
@@ -139,8 +158,13 @@ class ApuramentodeTurmas(Document):
         fase_permanece = self.fase_seguinte_permanece or self.fase_actual
         manter = self.get("tipo_distribuicao") == "Manter Estrutura"
 
-        transitam, permanecem, desistentes = [], [], []
-        for item in self.get("apuramento_item") or []:
+        itens = self.get("apuramento_item") or []
+        sacramento, fase_desce = descer_fase.regra_da_fase(self.fase_actual)
+        sem_sacramento = descer_fase.sem_sacramento([i.get("catecumeno") for i in itens], sacramento)
+        automaticos = descer_fase.transitam_automaticamente(self._turmas_incluidas())
+
+        transitam, permanecem, desistentes, descem = [], [], [], []
+        for item in itens:
             if (item.get("status") or "").lower() in ESTADOS_FORA:
                 continue
             resultado = (item.get("resultado") or "").strip()
@@ -157,7 +181,12 @@ class ApuramentodeTurmas(Document):
                 "estado": item.get("status") or "Activo",
                 "turma_origem": item.get("turma_nome"),
             }
-            (transitam if resultado == "Transita" else permanecem).append(dados)
+            if dados["catecumeno"] in sem_sacramento:
+                descem.append(dados)          # não recebeu o sacramento da fase: fase "Se não receber"
+            elif resultado == "Transita" or dados["catecumeno"] in automaticos:
+                transitam.append(dados)
+            else:
+                permanecem.append(dados)
 
         novas = []
 
@@ -177,6 +206,20 @@ class ApuramentodeTurmas(Document):
             for grupo in _agrupar(permanecem, manter, tam):
                 novas.append(self._criar_turma(grupo, fase_permanece, forcar_activo=False))
 
+        # Sem o sacramento: juntam-se às turmas dessa fase no ano seguinte (ou turmas novas) e
+        # ficam a transitar automaticamente no apuramento seguinte
+        if descem:
+            extra = descer_fase.linha_extra(sacramento, self.ano_lectivo_actual)
+            existentes = frappe.get_all("Turma", filters={
+                "ano_lectivo": self.ano_lectivo_seguinte, "fase": fase_desce, "status": "Activo",
+            }, pluck="name", order_by="name asc")
+            if existentes:
+                novas.extend(self._adicionar_a_existentes(descem, existentes, fase_desce, extra=extra,
+                                                          rotulo="Sem " + sacramento))
+            else:
+                for grupo in _agrupar(descem, manter, tam):
+                    novas.append(self._criar_turma(grupo, fase_desce, forcar_activo=True, extra=extra))
+
         for tc in novas:
             self.append("apuramento_novas_turmas", tc)
 
@@ -192,9 +235,11 @@ class ApuramentodeTurmas(Document):
         msg = f"Apuramento concluído! {len(novas)} turma(s) criada(s)/actualizada(s)."
         if desistentes:
             msg += f" {len(desistentes)} desistente(s) ficaram inactivos."
+        if descem:
+            msg += f" {len(descem)} sem {sacramento} passaram para {fase_desce}."
         frappe.msgprint(msg)
 
-    def _criar_turma(self, grupo, fase, forcar_activo):
+    def _criar_turma(self, grupo, fase, forcar_activo, extra=None):
         turma = frappe.new_doc("Turma")
         turma.ano_lectivo = self.ano_lectivo_seguinte
         turma.fase = fase
@@ -202,7 +247,7 @@ class ApuramentodeTurmas(Document):
         turma.insert(ignore_permissions=True)
 
         for cat in sorted(grupo["catecumenos"], key=lambda x: x.get("catecumeno") or ""):
-            self._colocar(turma, cat, fase, "Activo" if forcar_activo else cat["estado"])
+            self._colocar(turma, cat, fase, "Activo" if forcar_activo else cat["estado"], extra=extra)
         turma.save(ignore_permissions=True)
 
         return {
@@ -212,8 +257,9 @@ class ApuramentodeTurmas(Document):
             "incluir": 1,   # 1 = criada por este apuramento (o cancelamento apaga-a)
         }
 
-    def _adicionar_a_existentes(self, permanecem, turmas, fase):
-        """Repetentes nas turmas existentes do ano seguinte, sempre na que tiver menos catecúmenos."""
+    def _adicionar_a_existentes(self, permanecem, turmas, fase, extra=None, rotulo="Repetentes"):
+        """Repetentes (ou quem desce por não ter o sacramento, com `extra`) nas turmas existentes
+        do ano seguinte, sempre na que tiver menos catecúmenos."""
         docs = {n: frappe.get_doc("Turma", n) for n in turmas}
         totais = {n: sum(1 for r in d.get(TABELA_TURMA) if (r.estado or "").lower() not in ESTADOS_FORA)
                   for n, d in docs.items()}
@@ -227,19 +273,22 @@ class ApuramentodeTurmas(Document):
             if not cats:
                 continue
             for cat in cats:
-                self._colocar(docs[nome], cat, fase, cat["estado"], observacoes="Repetente")
+                if extra:
+                    self._colocar(docs[nome], cat, fase, "Activo", extra=extra)
+                else:
+                    self._colocar(docs[nome], cat, fase, cat["estado"], observacoes="Repetente")
             docs[nome].save(ignore_permissions=True)
             resultado.append({
                 "turma": nome,
                 "total_catecumenos": len(cats),
-                "turmas_origem": f"Repetentes: +{len(cats)} adicionados ("
+                "turmas_origem": f"{rotulo}: +{len(cats)} adicionados ("
                                  + ", ".join(sorted({c['turma_origem'] for c in cats if c.get('turma_origem')})) + ")",
                 "incluir": 0,   # 0 = turma que já existia (o cancelamento só retira os repetentes)
             })
         return resultado
 
     @staticmethod
-    def _colocar(turma, cat, fase, estado, observacoes=None):
+    def _colocar(turma, cat, fase, estado, observacoes=None, extra=None):
         linha = {
             "catecumeno": cat.get("catecumeno"),
             "estado": estado,
@@ -251,6 +300,8 @@ class ApuramentodeTurmas(Document):
         }
         if observacoes:
             linha["observacoes"] = observacoes
+        if extra:
+            linha.update(extra)
         turma.append(TABELA_TURMA, linha)
         frappe.db.set_value("Catecumeno", cat.get("catecumeno"), {
             "status": estado, "turma": turma.name, "fase": fase,
