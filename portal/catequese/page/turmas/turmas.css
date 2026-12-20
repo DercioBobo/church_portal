@@ -206,7 +206,6 @@
 [data-theme="dark"] .tu-select-celula.r-sim, [data-theme="dark"] .tu-select-celula.r-isento { color: #4ade80; }
 [data-theme="dark"] .tu-select-celula.p-permanece, [data-theme="dark"] .tu-select-celula.e-pendente { color: #93c5fd; }
 .tu-num { width: 60px; height: 28px; padding: 0 6px; border-radius: 8px; border: 1px solid var(--tu-border); background: var(--tu-card); color: var(--tu-text); }
-.tu-motivo, .tu-obs-linha { max-width: 220px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tu-historico { padding: 10px 12px; border-top: 1px solid var(--tu-border); }
 .tu-historico ul { margin: 6px 0 0; padding-left: 18px; font-size: 0.84rem; }
 .tu-historico li { margin: 3px 0; }
@@ -231,6 +230,21 @@
 .tu-marca-turma { display: inline-flex; flex-direction: column; border-radius: 8px; padding: 3px 8px; line-height: 16px; }
 .tu-marca-cat { font-weight: 500; font-size: 0.68rem; opacity: 0.85; }
 .tu-select-turma { min-width: 200px; }
+/* Escolher colunas da lista da turma */
+.tu-colunas { position: relative; }
+.tu-colunas-menu {
+  position: absolute; right: 0; top: calc(100% + 4px); z-index: 20; min-width: 180px; padding: 8px 10px;
+  display: flex; flex-direction: column; gap: 6px; background: var(--tu-card); border: 1px solid var(--tu-border);
+  border-radius: 10px; box-shadow: 0 8px 24px -6px rgba(15, 23, 42, 0.25);
+}
+.tu-colunas-menu label { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 0.84rem; font-weight: 500; cursor: pointer; }
+.tu-colunas-menu .tu-link { align-self: flex-start; padding: 0; margin-top: 2px; }
+/* ⓘ ao lado do nome: observações, motivo da pauta, valor da renovação */
+.tu-info {
+  border: 0; background: none; padding: 0 2px; margin-left: 2px; cursor: pointer;
+  color: var(--tu-azul-text); font-size: 0.9rem; line-height: 1; vertical-align: baseline;
+}
+.tu-info:hover { opacity: 0.7; }
 .tu-grupo-pend .tu-c-accoes { width: auto; white-space: nowrap; }
 .tu-grupo-pend .tu-c-accoes .tu-btn + .tu-btn { margin-left: 4px; }
 .tu-obs-linha {
@@ -305,6 +319,5 @@
   .tu-c-nome { padding-right: 30px !important; }
   .tu-select-celula { flex: 1; height: 34px; font-size: 16px; }
   .tu-num { height: 34px; font-size: 16px; }
-  .tu-motivo { max-width: none; }
   .tu-barra-massa .tu-select { flex: 1; }
 }

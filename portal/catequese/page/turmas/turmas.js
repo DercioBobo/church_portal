@@ -94,7 +94,7 @@ function createTurmasApp() {
     <div v-else-if="vista === 'tabela'" class="tu-card tu-tabela-wrap">
       <table class="tu-tabela-turmas">
         <thead><tr>
-          <th>Turma</th><th>Fase</th><th>Catequista(s)</th><th>Dia · Hora</th><th>Local</th>
+          <th>Turma</th><th>Catequista(s)</th><th>Dia · Hora</th><th>Local</th>
           <th class="num">Catec.</th><th class="num">Pauta</th><th class="num">Renov.</th><th class="num">Probl.</th>
         </tr></thead>
         <tbody>
@@ -102,7 +102,6 @@ function createTurmasApp() {
             <td data-l="Turma"><b>{{ curto(x) }}</b>
               <span v-if="x.status !== 'Activo'" class="tu-marca off">encerrada</span>
               <div v-for="n in achados(x)" :key="n" class="tu-item-achado">↳ {{ n }}</div></td>
-            <td data-l="Fase">{{ x.fase || '—' }}</td>
             <td data-l="Catequista(s)">{{ [x.catequista, x.catequista_adj].filter(Boolean).join(' & ') || 'Sem catequista' }}</td>
             <td data-l="Dia · Hora">{{ [x.dia, x.hora].filter(Boolean).join(' · ') || '—' }}</td>
             <td data-l="Local">{{ x.local || '—' }}</td>
@@ -320,6 +319,14 @@ function createTurmasApp() {
           <div class="tu-barra">
             <input class="tu-search tu-search-pequena" v-model="buscaT" placeholder="Procurar na turma…">
             <span class="tu-espaco"></span>
+            <div class="tu-colunas">
+              <button class="tu-btn" @click.stop="verColunas = !verColunas" title="Escolher as colunas a mostrar">▤ Colunas ▾</button>
+              <div v-if="verColunas" class="tu-colunas-menu" @click.stop>
+                <label v-for="c in COLUNAS.filter((c) => !(t.sem_pauta && c.pauta))" :key="c.id">
+                  <input type="checkbox" :checked="col(c.id)" @change="alternarColuna(c.id)"> {{ c.rotulo }}</label>
+                <button class="tu-link" @click="repoColunas">mostrar todas</button>
+              </div>
+            </div>
             <button class="tu-btn tu-btn-primario" @click="adicionar" :disabled="T.status !== 'Activo'"
                     :title="T.status !== 'Activo' ? 'Turma encerrada' : 'Acrescentar catecúmenos sem turma'">＋ Acrescentar</button>
           </div>
@@ -346,9 +353,9 @@ function createTurmasApp() {
           <table v-else class="tu-tabela">
             <thead><tr>
               <th class="tu-c-check"><input type="checkbox" :checked="todasMarcadas" @change="marcarTodas($event.target.checked)"></th>
-              <th>Catecúmeno</th><th>Encarregado</th><th>Estado</th>
-              <th v-if="!t.sem_pauta">Pauta</th><th v-if="!t.sem_pauta">Renovação</th>
-              <th title="Faltas">Faltas</th><th title="Ficha entregue">Ficha</th><th></th>
+              <th>Catecúmeno</th><th v-if="col('encarregado')">Encarregado</th><th v-if="col('estado')">Estado</th>
+              <th v-if="!t.sem_pauta && col('pauta')">Pauta</th><th v-if="!t.sem_pauta && col('renovacao')">Renovação</th>
+              <th v-if="col('faltas')" title="Faltas">Faltas</th><th v-if="col('ficha')" title="Ficha entregue">Ficha</th><th></th>
             </tr></thead>
             <tbody>
               <tr v-for="(r, i) in activas" :key="r.name" :class="{ marcada: marcadas.includes(r.name) }">
@@ -357,42 +364,42 @@ function createTurmasApp() {
                   <span class="tu-n">{{ i + 1 }}.</span>
                   <a v-if="r.existe" :href="'/app/catecumeno/' + encodeURIComponent(r.catecumeno)">{{ r.catecumeno }}</a>
                   <span v-else class="tu-aviso" title="Este nome já não existe como catecúmeno (ver problemas acima)">{{ r.catecumeno }} ⚠</span>
+                  <button v-if="info(r).length" class="tu-info" :title="info(r).map((x) => x[0] + ': ' + x[1]).join('\n')"
+                          @click="mostrarInfo(r)">ⓘ</button>
                   <div class="tu-small tu-muted">
                     {{ r.idade ? r.idade + ' anos' : '' }}{{ r.sexo ? ' · ' + (r.sexo === 'Masculino' ? 'M' : 'F') : '' }}
                     <span v-if="sacs(r)" :title="'Sacramentos: ' + sacs(r)"> · ✝ {{ sacs(r) }}</span>
                     <span v-if="r.transita_automatico" class="tu-marca aviso" title="Desceu de fase por não ter recebido o sacramento: transita automaticamente">auto</span>
                   </div>
-                  <div v-if="r.observacoes" class="tu-small tu-obs-linha" :title="r.observacoes">💬 {{ r.observacoes }}</div>
                 </td>
-                <td data-rotulo="Encarregado">
+                <td v-if="col('encarregado')" data-rotulo="Encarregado">
                   <div>{{ r.encarregado || '—' }}</div>
                   <div class="tu-small" v-html="r.contacto ? tel(r.contacto) : '<span class=tu-aviso>sem contacto</span>'"></div>
                 </td>
-                <td data-rotulo="Estado">
+                <td v-if="col('estado')" data-rotulo="Estado">
                   <select class="tu-select tu-select-celula" :class="'e-' + (r.estado || '').toLowerCase()" :value="r.estado"
                           @change="mudar(r, 'estado', $event.target.value)">
                     <option v-for="e in ESTADOS" :key="e" :value="e">{{ e }}</option>
                   </select>
                 </td>
-                <td v-if="!t.sem_pauta" data-rotulo="Pauta">
+                <td v-if="!t.sem_pauta && col('pauta')" data-rotulo="Pauta">
                   <select class="tu-select tu-select-celula" :class="'p-' + (r.pre_avaliacao || 'vazio').toLowerCase()" :value="r.pre_avaliacao || ''"
                           @change="mudarPauta(r, $event)" :title="motivo(r)">
                     <option v-for="p in PAUTA" :key="p" :value="p">{{ p || '—' }}</option>
                   </select>
-                  <div v-if="motivo(r)" class="tu-small tu-muted tu-motivo" :title="motivo(r)">{{ motivo(r) }}</div>
                 </td>
-                <td v-if="!t.sem_pauta" data-rotulo="Renovação">
+                <td v-if="!t.sem_pauta && col('renovacao')" data-rotulo="Renovação">
                   <select class="tu-select tu-select-celula" :class="'r-' + (r.renovacao || 'vazio').toLowerCase()" :value="r.renovacao || ''"
-                          @change="mudar(r, 'renovacao', $event.target.value)">
+                          @change="mudar(r, 'renovacao', $event.target.value)"
+                          :title="r.renovacao === 'Sim' ? dinheiro(r.valor_renovacao) + (r.renovacao_coordenacao ? ' · coord.' : '') : ''">
                     <option v-for="p in RENOV" :key="p" :value="p">{{ p || '—' }}</option>
                   </select>
-                  <div v-if="r.renovacao === 'Sim'" class="tu-small tu-muted">{{ dinheiro(r.valor_renovacao) }}{{ r.renovacao_coordenacao ? ' · coord.' : '' }}</div>
                 </td>
-                <td data-rotulo="Faltas">
+                <td v-if="col('faltas')" data-rotulo="Faltas">
                   <input class="tu-num" type="number" min="0" :value="r.nr_de_faltas || 0"
                          @change="mudar(r, 'nr_de_faltas', parseInt($event.target.value || 0, 10))">
                 </td>
-                <td data-rotulo="Ficha">
+                <td v-if="col('ficha')" data-rotulo="Ficha">
                   <input type="checkbox" :checked="!!r.ficha_de_catecumeno" @change="mudar(r, 'ficha_de_catecumeno', $event.target.checked ? 1 : 0)">
                 </td>
                 <td class="tu-c-accoes"><button class="tu-link" @click="editarLinha(r)" title="Todos os campos">✎</button></td>
@@ -742,13 +749,15 @@ function createTurmasApp() {
       function pedirMotivo(valor, actual) {
         return new Promise((ok, cancelar) => {
           if (!['Permanece', 'Desistente'].includes(valor)) return ok(null);
+          // "feito" antes de esconder: o onhide também corre ao Guardar e não pode cancelar a escolha
+          let feito = false;
           const d = new frappe.ui.Dialog({
             title: valor === 'Permanece' ? __('Porque permanece?') : __('Porque desistiu?'),
             fields: [{ fieldname: 'motivo', fieldtype: 'Small Text', label: __('Motivo (opcional)'), default: actual || '' }],
             primary_action_label: __('Guardar'),
-            primary_action(v) { d.hide(); ok(v.motivo || ''); },
+            primary_action(v) { feito = true; ok(v.motivo || ''); d.hide(); },
           });
-          d.onhide = () => cancelar();
+          d.onhide = () => { if (!feito) cancelar(); };
           d.show();
         });
       }
@@ -1007,6 +1016,48 @@ function createTurmasApp() {
 
       onMounted(() => carregarLista());
 
+      // Colunas da lista da turma: cada um escolhe as que lhe interessam nesta altura do ano
+      // (ex.: Pauta e Renovação só no fim do ano). Lembradas neste browser.
+      const COLUNAS = [
+        { id: 'encarregado', rotulo: __('Encarregado') },
+        { id: 'estado', rotulo: __('Estado') },
+        { id: 'pauta', rotulo: __('Pauta'), pauta: true },
+        { id: 'renovacao', rotulo: __('Renovação'), pauta: true },
+        { id: 'faltas', rotulo: __('Faltas') },
+        { id: 'ficha', rotulo: __('Ficha') },
+      ];
+      let escondidasGuardadas = [];
+      try { escondidasGuardadas = JSON.parse(localStorage.getItem('tu-colunas-ocultas') || '[]') || []; } catch (e) { /* sem storage */ }
+      const colunasOcultas = ref(Array.isArray(escondidasGuardadas) ? escondidasGuardadas : []);
+      const verColunas = ref(false);
+      const col = (id) => !colunasOcultas.value.includes(id);
+      function guardarColunas() {
+        try { localStorage.setItem('tu-colunas-ocultas', JSON.stringify(colunasOcultas.value)); } catch (e) { /* sem storage */ }
+      }
+      function alternarColuna(id) {
+        colunasOcultas.value = col(id) ? colunasOcultas.value.concat(id) : colunasOcultas.value.filter((x) => x !== id);
+        guardarColunas();
+      }
+      function repoColunas() { colunasOcultas.value = []; guardarColunas(); }
+      document.addEventListener('click', () => { verColunas.value = false; });
+
+      // ⓘ ao lado do nome: observações, motivo da pauta e valor da renovação (fora da grelha)
+      function info(r) {
+        const l = [];
+        if (r.observacoes) l.push([__('Observações'), r.observacoes]);
+        if (motivo(r)) l.push([r.pre_avaliacao === 'Permanece' ? __('Porque permanece') : __('Porque desistiu'), motivo(r)]);
+        if (r.renovacao === 'Sim' && r.valor_renovacao) {
+          l.push([__('Renovação'), dinheiro(r.valor_renovacao) + (r.renovacao_coordenacao ? ' · ' + __('paga à coordenação') : '')]);
+        }
+        return l;
+      }
+      function mostrarInfo(r) {
+        frappe.msgprint({
+          title: r.catecumeno,
+          message: info(r).map(([k, v]) => `<p><b>${cq.esc(k)}:</b><br><span style="white-space:pre-line">${cq.esc(v)}</span></p>`).join(''),
+        });
+      }
+
       // Vista da página principal (cartões / tabela), lembrada neste browser
       let vistaGuardada = 'cartoes';
       try { if (localStorage.getItem('tu-vista') === 'tabela') vistaGuardada = 'tabela'; } catch (e) { /* sem storage */ }
@@ -1018,6 +1069,7 @@ function createTurmasApp() {
 
       return {
         vista, mudarVista, catequistas, mudarEstadoP,
+        COLUNAS, verColunas, col, alternarColuna, repoColunas, info, mostrarInfo,
         gaveta, buscaGaveta, abrirGaveta, escolherNaGaveta, planas, vizinha,
         PEND, pd, escolha, marcadasP, buscaP, turmasDaFase, faseDe, projeccao, pendVis, gruposP, comEscolha,
         marcarGrupo, mudarEscolha, alocarLista, data,

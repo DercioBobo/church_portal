@@ -498,13 +498,15 @@ function createApuramentoApp() {
       function pedirMotivo(valor, actual) {
         return new Promise((ok, cancelar) => {
           if (!['Permanece', 'Desistente'].includes(valor)) return ok(null);
+          // "feito" antes de esconder: o onhide também corre ao Guardar e não pode cancelar a escolha
+          let feito = false;
           const dlg = new frappe.ui.Dialog({
             title: valor === 'Permanece' ? __('Porque permanece?') : __('Porque desistiu?'),
             fields: [{ fieldname: 'motivo', fieldtype: 'Small Text', label: __('Motivo (opcional)'), default: actual || '' }],
             primary_action_label: __('Guardar'),
-            primary_action(vals) { dlg.hide(); ok(vals.motivo || ''); },
+            primary_action(vals) { feito = true; ok(vals.motivo || ''); dlg.hide(); },
           });
-          dlg.onhide = () => cancelar();
+          dlg.onhide = () => { if (!feito) cancelar(); };
           dlg.show();
         });
       }
