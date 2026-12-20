@@ -73,19 +73,74 @@ PAGINAS = {
     },
 }
 
-# Atalhos para os registos mais usados (DocTypes)
+# Atalhos para os registos (DocTypes): (doctype, rótulo, ícone, grupo). Ficam no mesmo separador que
+# as páginas do mesmo grupo. Um DocType novo da app que não esteja aqui nem em OCULTOS aparece
+# sozinho em "Registos" (ver _registos).
 REGISTOS = [
-    ("Catecumeno", "Catecúmenos", "👦"),
-    ("Turma", "Turmas", "👥"),
-    ("Inscricao", "Inscrições", "📝"),
-    ("Catequista", "Catequistas", "🙋"),
-    ("Preparacao do Sacramento", "Preparações do Sacramento", "✝️"),
-    ("Livro de Baptismo", "Livro de Baptismo", "📖"),
-    ("Livro de Primeira Comunhao", "Livro de 1ª Comunhão", "📖"),
-    ("Livro de Crisma", "Livro de Crisma", "📖"),
-    ("Relatorio Anual", "Relatório Anual", "📄"),
-    ("Catequese Settings", "Catequese Settings", "⚙️"),
+    # Ano lectivo: o ciclo das turmas
+    ("Inscricao", "Inscrições", "🧾", "Ano lectivo"),
+    ("Alocacao em Massa", "Alocação em Massa", "📥", "Ano lectivo"),
+    ("Apuramento de Turmas", "Apuramento de Turmas", "🎓", "Ano lectivo"),
+    ("Troca de Turma", "Troca de Turma", "🔀", "Ano lectivo"),
+    ("Transferencia de Catecumeno", "Transferências", "🚪", "Ano lectivo"),
+    # Sacramentos
+    ("Preparacao do Sacramento", "Preparações do Sacramento", "✝️", "Sacramentos"),
+    ("Sacramento Nao Recebido", "Sacramentos não recebidos", "⏳", "Sacramentos"),
+    ("Profissao de Fe", "Profissão de Fé", "🙏", "Sacramentos"),
+    ("Livro de Baptismo", "Livro de Baptismo", "📖", "Sacramentos"),
+    ("Livro de Primeira Comunhao", "Livro de 1ª Comunhão", "📖", "Sacramentos"),
+    ("Livro de Crisma", "Livro de Crisma", "📖", "Sacramentos"),
+    # Planeamento
+    ("Programa da Fase", "Programa da Fase", "📚", "Planeamento"),
+    ("Relatorio Anual", "Relatório Anual", "📄", "Planeamento"),
+    # Registos
+    ("Catecumeno", "Catecúmenos", "👦", "Registos"),
+    ("Turma", "Turmas (lista)", "👥", "Registos"),
+    ("Catequista", "Catequistas", "🙋", "Registos"),
+    ("Catequista Aviso", "Avisos aos catequistas", "📣", "Registos"),
+    ("Fiel", "Fiéis", "⛪", "Registos"),
+    ("Nucleo", "Núcleos", "🏘️", "Registos"),
+    # Configuração
+    ("Fase", "Fases", "🪜", "Configuração"),
+    ("Ano Lectivo", "Anos Lectivos", "📅", "Configuração"),
+    ("Sacramento", "Sacramentos", "🕊️", "Configuração"),
+    ("Tipologia Actividade", "Tipologias de Actividade", "🏷️", "Configuração"),
+    ("Catequese Settings", "Catequese Settings", "⚙️", "Configuração"),
 ]
+
+# DocTypes que não precisam de atalho: geridos por uma página, ou registos técnicos
+OCULTOS = {
+    "Actividade do Plano",      # página Plano Anual
+    "Proposta do Plano",        # página Rollover do Plano
+    "Plano de Retiro",          # página Plano de Retiros
+    "Despesa Catequese", "Receita Catequese", "Quota Catequista",   # página Despesas
+    "Catequista Aviso Log",     # registo técnico dos avisos enviados
+    "Inactivar Catecumeno",     # antigo, sem uso
+}
+GRUPOS_REGISTOS = ["Ano lectivo", "Sacramentos", "Planeamento", "Finanças", "Registos", "Configuração"]
+
+
+def _registos():
+    """Atalhos visíveis para o utilizador: os de REGISTOS e qualquer outro DocType principal da app
+    (não tabela, não Single) que não esteja em OCULTOS — esse vai para "Registos"."""
+    conhecidos = {r[0] for r in REGISTOS}
+    lista = list(REGISTOS)
+    for dt in frappe.get_all("DocType", filters={"module": ["in", _modulos()], "istable": 0, "issingle": 0},
+                             pluck="name", order_by="name asc"):
+        if dt not in conhecidos and dt not in OCULTOS:
+            lista.append((dt, dt, "📄", "Registos"))
+
+    ordem = {g: i for i, g in enumerate(GRUPOS_REGISTOS)}
+    out = []
+    for dt, rotulo, icone, grupo in sorted(lista, key=lambda r: ordem.get(r[3], 99)):   # estável: mantém a ordem
+        try:
+            pode = frappe.has_permission(dt, "read")
+        except Exception:
+            pode = False
+        if pode:
+            out.append({"doctype": dt, "rotulo": rotulo, "icone": icone, "grupo": grupo,
+                        "rota": "/app/" + frappe.scrub(dt).replace("_", "-")})
+    return out
 
 
 def _modulos():
@@ -115,14 +170,9 @@ def get_painel():
         if itens:
             grupos.append({"nome": g, "paginas": itens})
 
-    registos = [
-        {"doctype": dt, "rotulo": rotulo, "icone": icone, "rota": "/app/" + frappe.scrub(dt).replace("_", "-")}
-        for dt, rotulo, icone in REGISTOS
-        if frappe.has_permission(dt, "read")
-    ]
     return {
         "grupos": grupos,
-        "registos": registos,
+        "registos": _registos(),
         "resumo": _resumo(),
         "paroquia": definicao("paroquia"),
         "ano": ano_actual(),

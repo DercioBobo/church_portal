@@ -40,17 +40,38 @@ frappe.pages['painel-catequese'].on_page_load = function (wrapper) {
   let ordem = ler('pc-ordem', []);
   let editar = false;
 
+  // Ícones escondidos (botão 👁 ao organizar): mesma forma de guardar que a ordem.
+  // Continuam a aparecer na procura, para nunca se perderem.
+  let ocultos = ler('pc-ocultos', []);
+
   frappe.call({ method: 'frappe.model.utils.user_settings.get', args: { doctype: DT_DEFS },
     callback: (r) => {
       try {
-        const o = JSON.parse(r.message || '{}').pc_ordem;
-        if (Array.isArray(o) && JSON.stringify(o) !== JSON.stringify(ordem)) {
-          ordem = o;
-          gravar('pc-ordem', o);
-          if (areas.length && !editar) mostrar();
+        const defs = JSON.parse(r.message || '{}');
+        let mudou = false;
+        if (Array.isArray(defs.pc_ordem) && JSON.stringify(defs.pc_ordem) !== JSON.stringify(ordem)) {
+          ordem = defs.pc_ordem;
+          gravar('pc-ordem', ordem);
+          mudou = true;
         }
+        if (Array.isArray(defs.pc_ocultos) && JSON.stringify(defs.pc_ocultos) !== JSON.stringify(ocultos)) {
+          ocultos = defs.pc_ocultos;
+          gravar('pc-ocultos', ocultos);
+          mudou = true;
+        }
+        if (mudou && areas.length && !editar) mostrar();
       } catch (e) { /* preferência inválida: fica a do browser */ }
     } });
+
+  const visivel = (e) => !ocultos.includes(e.href);
+  function guardarOcultos(lista) {
+    ocultos = lista;
+    gravar('pc-ocultos', lista);
+    frappe.call({ method: 'frappe.model.utils.user_settings.save',
+      args: { doctype: DT_DEFS, user_settings: JSON.stringify({ pc_ocultos: lista }) } });
+  }
+  const alternarOculto = (href) =>
+    guardarOcultos(ocultos.includes(href) ? ocultos.filter((h) => h !== href) : ocultos.concat(href));
 
   function ordenar(itens) {
     const pos = new Map(ordem.map((h, i) => [h, i]));
@@ -78,7 +99,7 @@ frappe.pages['painel-catequese'].on_page_load = function (wrapper) {
   function ligarArrastar(grid) {
     let arr = null;
     grid.addEventListener('pointerdown', (ev) => {
-      if (!editar) return;
+      if (!editar || ev.target.closest('.pc-olho')) return;   // o botão 👁 não arrasta
       const el = ev.target.closest('.pc-app');
       if (!el || el.parentNode !== grid) return;
       ev.preventDefault();
@@ -124,11 +145,16 @@ frappe.pages['painel-catequese'].on_page_load = function (wrapper) {
     return h < 12 ? __('Bom dia') : h < 19 ? __('Boa tarde') : __('Boa noite');
   }
 
-  const icone = (e, sel) => `
-    <a class="pc-app${sel ? ' pc-sel' : ''}" href="${esc(e.href)}">
+  const icone = (e, sel) => {
+    const oculto = !visivel(e);
+    return `
+    <a class="pc-app${sel ? ' pc-sel' : ''}${oculto ? ' pc-oculto' : ''}" href="${esc(e.href)}">
       <span class="pc-app-i">${esc(e.icone)}</span>
       <span class="pc-app-n">${esc(e.titulo)}</span>
+      ${editar ? `<button type="button" class="pc-olho" data-href="${esc(e.href)}"
+         title="${oculto ? __('Mostrar no painel') : __('Esconder do painel')}">${oculto ? '👁' : '✕'}</button>` : ''}
     </a>`;
+  };
   const grelha = (itens, ordenavel) =>
     `<div class="pc-grelha${ordenavel ? ' pc-ordenavel' : ''}">${itens.map((e) => icone(e)).join('')}</div>`;
 
@@ -139,8 +165,13 @@ frappe.pages['painel-catequese'].on_page_load = function (wrapper) {
       nome: g.nome,
       itens: g.paginas.map((p) => ({ href: '/app/' + p.name, titulo: p.titulo, icone: p.icone, area: g.nome })),
     }));
-    const registos = (d.registos || []).map((r) => ({ href: r.rota, titulo: r.rotulo, icone: r.icone, area: __('Registos') }));
-    if (registos.length) areas.push({ nome: __('Registos'), itens: registos });
+    // Atalhos dos registos: no separador do seu grupo (junto das páginas desse grupo) ou num novo
+    (d.registos || []).forEach((r) => {
+      const nome = __(r.grupo || 'Registos');
+      let a = areas.find((x) => x.nome === nome);
+      if (!a) areas.push(a = { nome, itens: [] });
+      a.itens.push({ href: r.rota, titulo: r.rotulo, icone: r.icone, area: nome });
+    });
     if (separador !== TUDO && !areas.some((a) => a.nome === separador)) separador = TUDO;
 
     const resumo = (d.resumo || []).map((r) => `
@@ -170,11 +201,11 @@ frappe.pages['painel-catequese'].on_page_load = function (wrapper) {
             `<button class="pc-tab${n === separador ? ' on' : ''}" data-area="${esc(n)}">${esc(n)}</button>`).join('')}
         </nav>
         <div class="pc-org-accoes">
-          <button class="pc-repor" hidden>${__('Repor ordem')}</button>
-          <button class="pc-org" title="${__('Arrastar os ícones para mudar a ordem')}">${__('Organizar')}</button>
+          <button class="pc-repor" hidden>${__('Repor')}</button>
+          <button class="pc-org" title="${__('Mudar a ordem dos ícones e esconder os que não usa')}">${__('Organizar')}</button>
         </div>
       </div>
-      <p class="pc-org-dica">${__('Arraste os ícones para os pôr pela ordem que quiser. Carregue em "Concluído" no fim.')}</p>
+      <p class="pc-org-dica">${__('Arraste os ícones para mudar a ordem; ✕ esconde um ícone, 👁 volta a mostrá-lo. Os escondidos continuam a aparecer na procura. Carregue em "Concluído" no fim.')}</p>
 
       <div class="pc-corpo"></div>
     `);
@@ -202,17 +233,28 @@ frappe.pages['painel-catequese'].on_page_load = function (wrapper) {
       return;
     }
 
+    // Fora do "Organizar" os ícones escondidos não aparecem (nem os separadores que ficam vazios)
+    const ver = (itens) => (editar ? itens : itens.filter(visivel));
+    $root.find('.pc-tab').each((_, b) => {
+      const a = areas.find((x) => x.nome === $(b).data('area'));
+      $(b).toggle(!a || ver(a.itens).length > 0);
+    });
+    if (separador !== TUDO && !areas.some((x) => x.nome === separador && ver(x.itens).length)) separador = TUDO;
+
     if (separador !== TUDO && !telemovel.matches) {
       const a = areas.find((x) => x.nome === separador);
-      $c.html(a ? grelha(ordenar(a.itens), true) : '');
+      $c.html(a ? grelha(ordenar(ver(a.itens)), true) : '');
     } else {
       const porHref = Object.fromEntries(areas.flatMap((a) => a.itens).map((e) => [e.href, e]));
-      const recentes = ler('pc-recentes', []).map((h) => porHref[h]).filter(Boolean).slice(0, 8);
+      const recentes = ler('pc-recentes', []).map((h) => porHref[h]).filter((e) => e && visivel(e)).slice(0, 8);
       // "Tudo": os recentes numa faixa em cima (escondida ao organizar), depois todos os ícones juntos
-      const todos = ordenar(areas.flatMap((a) => a.itens));
+      const todos = ordenar(ver(areas.flatMap((a) => a.itens)));
+      const nOcultos = areas.flatMap((a) => a.itens).filter((e) => !visivel(e)).length;
       $c.html((recentes.length && !editar ? `<section class="pc-recentes"><h2>${__('Recentes')}</h2>${grelha(recentes)}</section>` : '')
-        + (todos.length ? grelha(todos, true) : `<p class="pc-vazio">${__('Não tem acesso a nenhuma página da catequese.')}</p>`));
+        + (todos.length ? grelha(todos, true) : `<p class="pc-vazio">${__('Não tem acesso a nenhuma página da catequese.')}</p>`)
+        + (nOcultos && !editar ? `<p class="pc-dica">${__('{0} ícone(s) escondido(s): "Organizar" para os voltar a mostrar.', [nOcultos])}</p>` : ''));
     }
+    $root.find('.pc-tab').removeClass('on').filter((_, b) => $(b).data('area') === separador).addClass('on');
     $c.find('.pc-ordenavel').each((_, g) => ligarArrastar(g));
   }
 
@@ -228,7 +270,11 @@ frappe.pages['painel-catequese'].on_page_load = function (wrapper) {
     });
     $root.find('.pc-org').on('click', () => alternarEditar(!editar));
     $root.find('.pc-repor').on('click', () => {
-      frappe.confirm(__('Voltar à ordem original dos ícones?'), () => { guardarOrdem([]); mostrar(); });
+      frappe.confirm(__('Voltar à ordem original e mostrar outra vez todos os ícones?'), () => {
+        guardarOrdem([]);
+        guardarOcultos([]);
+        mostrar();
+      });
     });
     $q.on('input', mostrar);
     $q.on('keydown', (ev) => {
@@ -243,6 +289,13 @@ frappe.pages['painel-catequese'].on_page_load = function (wrapper) {
     });
   }
 
+  // Ao organizar: ✕ esconde o ícone, 👁 volta a mostrá-lo
+  $root.on('click', '.pc-olho', function (ev) {
+    ev.preventDefault();
+    ev.stopPropagation();
+    alternarOculto($(this).data('href'));
+    mostrar();
+  });
   // Cada clique num ícone conta para os "Recentes"; ao organizar, os ícones não abrem
   $root.on('click', 'a.pc-app', function (ev) {
     if (editar) { ev.preventDefault(); ev.stopPropagation(); return; }

@@ -108,6 +108,17 @@
   font-size: 9px; letter-spacing: -2px; color: #fff; background: var(--pc-accent);
   box-shadow: 0 1px 3px rgba(15, 23, 42, 0.3);
 }
+/* esconder / mostrar: botão no canto de cima à direita (a pega ⋮⋮ está à esquerda) */
+.pc-olho {
+  position: absolute; top: 4px; left: 50%; margin-left: 18px; z-index: 3;
+  width: 22px; height: 22px; padding: 0; border-radius: 50%; border: 0; cursor: pointer;
+  display: flex; align-items: center; justify-content: center; font-size: 11px; line-height: 1;
+  color: #fff; background: #64748b; box-shadow: 0 1px 3px rgba(15, 23, 42, 0.3);
+}
+.pc-olho:hover { background: #b91c1c; }
+.pc-editar .pc-app.pc-oculto .pc-app-i { opacity: 0.35; animation: none; border-style: dotted; }
+.pc-editar .pc-app.pc-oculto .pc-app-n { opacity: 0.45; text-decoration: line-through; }
+.pc-editar .pc-app.pc-oculto .pc-olho { background: var(--pc-accent); }
 .pc-ordenavel .pc-app.pc-arrastar { cursor: grabbing; z-index: 2; }
 .pc-ordenavel .pc-app.pc-arrastar .pc-app-i {
   animation: none; transform: scale(1.12); border-style: solid; background: var(--pc-card);
@@ -124,6 +135,12 @@
 .pc-recentes {
   margin-bottom: 18px; padding: 10px 8px 6px; border-radius: 18px;
   background: rgba(118, 118, 128, 0.07); border: 1px solid var(--pc-border);
+}
+/* Recentes: só uma linha — os que cabem na largura do ecrã (os mais recentes primeiro); as linhas
+   seguintes ficam com altura 0 e escondidas */
+.pc-recentes .pc-grelha {
+  grid-template-rows: auto; grid-auto-rows: 0; row-gap: 0; overflow: hidden;
+  padding-top: 3px;   /* espaço para o ícone subir ao passar o rato */
 }
 .pc-recentes h2 {
   margin: 0 0 4px; text-align: center; font-size: 0.68rem; font-weight: 700; text-transform: uppercase;
