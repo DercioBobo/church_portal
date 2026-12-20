@@ -31,7 +31,6 @@
 }
 @keyframes tu-spin { to { transform: rotate(360deg); } }
 .tu-vazio { padding: 26px; text-align: center; color: var(--tu-muted); font-size: 0.86rem; }
-.tu-vazio-grande { padding: 90px 20px; font-size: 1rem; }
 
 /* Cabeçalho da página */
 .tu-head {
@@ -64,12 +63,54 @@
 .tu-search-pequena { max-width: 300px; }
 .tu-search:focus, .tu-select:focus, .tu-num:focus { outline: none; border-color: var(--tu-azul); box-shadow: 0 0 0 3px var(--tu-linha); }
 
-/* Duas colunas: lista à esquerda, turma à direita */
-.tu-corpo { display: grid; grid-template-columns: 320px minmax(0, 1fr); gap: 14px; align-items: start; }
-.tu-lista {
-  position: sticky; top: 70px; max-height: calc(100vh - 90px); display: flex; flex-direction: column;
-  background: var(--tu-card); border: 1px solid var(--tu-border); border-radius: 14px; overflow: hidden;
+/* Página principal: pesquisa, filtros e as turmas em cartões, por fase */
+.tu-filtros-main { padding: 12px; display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
+.tu-filtros-main .tu-filtros-linha { align-items: center; }
+.tu-filtros-main .tu-filtros-linha .tu-select { flex: 0 1 220px; }
+.tu-search-grande { height: 42px; font-size: 0.95rem; }
+.tu-banner-pendentes {
+  display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; cursor: pointer; margin-bottom: 12px;
+  padding: 12px 16px; color: var(--tu-text); border: 1px solid #fed7aa; background: #fff7ed;
 }
+[data-theme="dark"] .tu-banner-pendentes { background: rgba(194, 65, 12, 0.1); }
+.tu-banner-pendentes:hover { border-color: #c2410c; }
+.tu-banner-pendentes > span:nth-child(2) { display: flex; flex-direction: column; flex: 1; }
+.tu-banner-i { font-size: 1.4rem; }
+.tu-banner-seta { font-size: 1.6rem; color: #c2410c; }
+.tu-fase { margin-bottom: 8px; }
+.tu-fase-titulo {
+  display: flex; justify-content: space-between; align-items: baseline; gap: 10px; width: 100%;
+  background: none; border: 0; cursor: pointer; padding: 10px 4px 6px; color: var(--tu-text);
+  font-size: 0.8rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em;
+}
+.tu-fase-titulo .tu-muted { text-transform: none; letter-spacing: 0; font-weight: 600; }
+.tu-cartoes { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 10px; }
+.tu-cartao {
+  display: block; width: 100%; text-align: left; cursor: pointer; padding: 12px 14px; border-radius: 12px;
+  border: 1px solid var(--tu-border); background: var(--tu-card); color: var(--tu-text);
+  transition: border-color 0.15s, box-shadow 0.15s, transform 0.15s;
+}
+.tu-cartao:hover { border-color: var(--tu-azul); box-shadow: 0 3px 12px rgba(15, 23, 42, 0.08); transform: translateY(-1px); }
+.tu-cartao.encerrada { opacity: 0.7; }
+.tu-cartao .tu-item-topo b { font-size: 0.95rem; }
+.tu-cartao .tu-item-sub { margin-top: 2px; }
+
+/* Uma turma: barra com voltar, gaveta, anterior / seguinte */
+.tu-nav {
+  display: flex; gap: 6px; align-items: center; flex-wrap: wrap; padding: 0 0 4px;
+}
+
+/* Gaveta (à esquerda) para mudar de turma */
+.tu-gaveta-fundo { position: fixed; inset: 0; background: rgba(15, 23, 42, 0.35); z-index: 1040; }
+.tu-gaveta {
+  position: fixed; top: 0; bottom: 0; left: 0; width: 340px; max-width: 88vw; z-index: 1041;
+  display: flex; flex-direction: column; background: var(--tu-card); border-right: 1px solid var(--tu-border);
+  box-shadow: 4px 0 24px rgba(15, 23, 42, 0.18); transform: translateX(-105%); transition: transform 0.2s ease;
+}
+.tu-gaveta.aberta { transform: none; }
+.tu-gaveta-topo { display: flex; justify-content: space-between; align-items: center; padding: 14px 14px 4px; }
+.tu-gaveta-topo .tu-link { font-size: 1.1rem; }
+#tu-app > .tu-gaveta, #tu-app > .tu-gaveta-fundo { max-width: none; margin: 0; }
 .tu-filtros { padding: 10px; display: flex; flex-direction: column; gap: 6px; border-bottom: 1px solid var(--tu-border); }
 .tu-filtros-linha { display: flex; gap: 6px; flex-wrap: wrap; }
 .tu-filtros-linha .tu-select { flex: 1; min-width: 0; }
@@ -109,7 +150,6 @@
 
 /* Turma */
 .tu-detalhe { min-width: 0; display: flex; flex-direction: column; gap: 12px; }
-.tu-voltar { display: none; }
 .tu-card { background: var(--tu-card); border: 1px solid var(--tu-border); border-radius: 14px; }
 .tu-cabecalho { padding: 16px 18px; }
 .tu-cab-topo { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
@@ -197,12 +237,7 @@
 .tu-select-turma { min-width: 200px; }
 .tu-barra.tu-card { border-radius: 14px; }
 
-/* Ecrãs médios: lista mais estreita */
-@media (max-width: 1100px) {
-  .tu-corpo { grid-template-columns: 260px minmax(0, 1fr); }
-}
-
-/* Telemóvel / tablet: uma coluna — a lista, ou a turma escolhida (com "← Turmas") */
+/* Telemóvel / tablet */
 @media (max-width: 900px) {
   #tu-app { padding: 10px 10px 40px; }
   .tu-head { padding: 12px 14px; }
@@ -210,14 +245,11 @@
   .tu-head .tu-muted { display: none; }
   .tu-head-accoes { width: 100%; }
   .tu-head-accoes .tu-select { flex: 1; }
-  .tu-corpo { grid-template-columns: 1fr; }
-  .tu-lista { position: static; max-height: none; }
-  .tu-corpo.com-turma .tu-lista { display: none; }
-  .tu-corpo:not(.com-turma) .tu-detalhe { display: none; }
-  .tu-voltar {
-    display: inline-flex; align-self: flex-start; height: 36px; padding: 0 14px; border-radius: 8px;
-    border: 1px solid var(--tu-linha); background: var(--tu-card); color: var(--tu-azul-text); font-weight: 700; cursor: pointer;
-  }
+  .tu-filtros-main .tu-filtros-linha .tu-select { flex: 1 1 140px; }
+  .tu-cartoes { grid-template-columns: 1fr; }
+  .tu-nav .tu-btn { height: 38px; }
+  .tu-nav .tu-espaco { flex-basis: 100%; height: 0; }
+  .tu-nav .tu-espaco ~ .tu-btn { flex: 1; }
   .tu-search { height: 40px; font-size: 16px; }
   .tu-search-pequena { max-width: none; flex: 1; }
   .tu-kpis { grid-template-columns: 1fr 1fr; gap: 8px; }

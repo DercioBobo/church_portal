@@ -42,89 +42,92 @@ function createTurmasApp() {
   return createApp({
     template: `
 <div id="tu-app">
-  <div class="tu-head">
-    <div>
-      <h1>🏫 Turmas</h1>
-      <p class="tu-muted">Escolha uma turma à esquerda: catecúmenos, pauta, renovações e movimentos num só sítio.</p>
-    </div>
-    <div class="tu-head-accoes">
-      <select class="tu-select" v-model="ano" @change="carregarLista(true)" title="Ano lectivo">
-        <option v-for="a in lista.anos || []" :key="a" :value="a">{{ a }}</option>
-      </select>
-      <button class="tu-btn tu-btn-primario" @click="novaTurma()">＋ Nova turma</button>
-      <button class="tu-btn" @click="recarregar" :disabled="aCarregar" title="Recarregar">↻</button>
-    </div>
-  </div>
-
-  <div class="tu-corpo" :class="{ 'com-turma': !!sel }">
-    <!-- ── Lista de turmas ── -->
-    <aside class="tu-lista">
-      <div class="tu-filtros">
-        <input class="tu-search" v-model="busca" placeholder="Procurar turma, catequista, catecúmeno…">
-        <div class="tu-filtros-linha">
-          <select class="tu-select" v-model="filtroEstado">
-            <option value="Activo">Activas</option><option value="Inactivo">Encerradas</option><option value="">Todas</option>
-          </select>
-          <select class="tu-select" v-model="filtroFase">
-            <option value="">Todas as fases</option>
-            <option v-for="f in fases" :key="f" :value="f">{{ f }}</option>
-          </select>
-          <select v-if="locais.length > 1" class="tu-select" v-model="filtroLocal">
-            <option value="">Todos os locais</option>
-            <option v-for="l in locais" :key="l" :value="l">{{ l }}</option>
-          </select>
-        </div>
-        <div class="tu-small tu-muted">{{ turmasVis.length }} turma(s) · {{ somaCatecumenos }} catecúmenos</div>
+  <!-- ══ Página principal: todas as turmas ══ -->
+  <template v-if="!sel">
+    <div class="tu-head">
+      <div>
+        <h1>🏫 Turmas</h1>
+        <p class="tu-muted">Todas as turmas de {{ ano }}. Abra uma para tratar dos catecúmenos, pauta, renovações e movimentos.</p>
       </div>
+      <div class="tu-head-accoes">
+        <select class="tu-select" v-model="ano" @change="carregarLista(true)" title="Ano lectivo">
+          <option v-for="a in lista.anos || []" :key="a" :value="a">{{ a }}</option>
+        </select>
+        <button class="tu-btn tu-btn-primario" @click="novaTurma()">＋ Nova turma</button>
+        <button class="tu-btn" @click="recarregar" :disabled="aCarregar" title="Recarregar">↻</button>
+      </div>
+    </div>
 
-      <button v-if="lista.turmas" class="tu-item tu-item-pendentes" :class="{ activo: sel === PEND, vazio: !lista.pendentes }"
-              @click="abrir(PEND)">
-        <div class="tu-item-topo">
-          <b>📥 À espera de turma</b>
-          <span class="tu-item-n" :class="{ aviso: lista.pendentes }">{{ lista.pendentes || 0 }}</span>
-        </div>
-        <div class="tu-item-sub">{{ lista.pendentes ? 'Sem turma (ou numa turma encerrada): alocar' : 'Ninguém à espera' }}</div>
+    <div class="tu-card tu-filtros-main">
+      <input class="tu-search tu-search-grande" v-model="busca" placeholder="🔍 Procurar turma, catequista, catecúmeno, encarregado…">
+      <div class="tu-filtros-linha">
+        <select class="tu-select" v-model="filtroEstado">
+          <option value="Activo">Activas</option><option value="Inactivo">Encerradas</option><option value="">Todas</option>
+        </select>
+        <select class="tu-select" v-model="filtroFase">
+          <option value="">Todas as fases</option>
+          <option v-for="f in fases" :key="f" :value="f">{{ f }}</option>
+        </select>
+        <select v-if="locais.length > 1" class="tu-select" v-model="filtroLocal">
+          <option value="">Todos os locais</option>
+          <option v-for="l in locais" :key="l" :value="l">{{ l }}</option>
+        </select>
+        <span class="tu-espaco"></span>
+        <span class="tu-small tu-muted">{{ turmasVis.length }} turma(s) · {{ somaCatecumenos }} catecúmenos</span>
+      </div>
+    </div>
+
+    <button v-if="lista.pendentes" class="tu-card tu-banner-pendentes" @click="abrir(PEND)">
+      <span class="tu-banner-i">📥</span>
+      <span><b>{{ lista.pendentes }} à espera de turma</b>
+        <span class="tu-muted">Sem turma (ou numa turma encerrada): ver sugestões e alocar</span></span>
+      <span class="tu-banner-seta">›</span>
+    </button>
+
+    <div v-if="aCarregar && !lista.turmas" class="tu-loading"><div class="tu-spinner"></div></div>
+    <div v-else-if="!turmasVis.length" class="tu-card tu-vazio">Nenhuma turma com estes filtros.</div>
+    <section v-else v-for="g in grupos" :key="g.fase" class="tu-fase">
+      <button class="tu-fase-titulo" @click="alternarGrupo(g.fase)">
+        <span>{{ fechados.includes(g.fase) ? '▸' : '▾' }} {{ g.fase || 'Sem fase' }}</span>
+        <span class="tu-muted tu-small">{{ g.turmas.length }} turma(s) · {{ g.turmas.reduce((s, x) => s + (x.total || 0), 0) }} catecúmenos</span>
       </button>
-
-      <div v-if="aCarregar && !lista.turmas" class="tu-loading"><div class="tu-spinner"></div></div>
-      <div v-else-if="!turmasVis.length" class="tu-vazio">Nenhuma turma com estes filtros.</div>
-      <div v-else class="tu-grupos">
-        <div v-for="g in grupos" :key="g.fase" class="tu-grupo">
-          <button class="tu-grupo-titulo" @click="alternarGrupo(g.fase)">
-            <span>{{ fechados.includes(g.fase) ? '▸' : '▾' }} {{ g.fase || 'Sem fase' }}</span>
-            <span class="tu-conta">{{ g.turmas.length }}</span>
-          </button>
-          <template v-if="!fechados.includes(g.fase)">
-            <button v-for="x in g.turmas" :key="x.name" class="tu-item"
-                    :class="{ activo: x.name === sel, encerrada: x.status !== 'Activo' }" @click="abrir(x.name)">
-              <div class="tu-item-topo">
-                <b>{{ curto(x) }}</b>
-                <span class="tu-item-n" :title="x.total + ' catecúmeno(s)'">{{ x.total }}</span>
-              </div>
-              <div class="tu-item-sub">{{ [x.catequista, x.catequista_adj].filter(Boolean).join(' & ') || 'Sem catequista' }}</div>
-              <div class="tu-item-sub">{{ [x.dia, x.hora, x.local].filter(Boolean).join(' · ') || '—' }}</div>
-              <div class="tu-item-marcas">
-                <span v-if="x.status !== 'Activo'" class="tu-marca off">encerrada</span>
-                <span v-if="x.pauta && x.pauta.esperados" class="tu-marca" :class="x.pauta.feitos === x.pauta.esperados ? 'ok' : 'aviso'"
-                      title="Pauta marcada">📝 {{ x.pauta.feitos }}/{{ x.pauta.esperados }}</span>
-                <span v-if="x.renovacao && x.renovacao.esperados" class="tu-marca" :class="x.renovacao.feitos === x.renovacao.esperados ? 'ok' : ''"
-                      title="Renovações">💳 {{ x.renovacao.feitos }}/{{ x.renovacao.esperados }}</span>
-                <span v-if="x.problemas" class="tu-marca erro" title="Problemas nos dados (ver na turma)">⚠ {{ x.problemas }}</span>
-              </div>
-              <div v-for="n in achados(x)" :key="n" class="tu-item-achado">↳ {{ n }}</div>
-            </button>
-          </template>
-        </div>
+      <div v-if="!fechados.includes(g.fase)" class="tu-cartoes">
+        <button v-for="x in g.turmas" :key="x.name" class="tu-cartao"
+                :class="{ encerrada: x.status !== 'Activo' }" @click="abrir(x.name)">
+          <div class="tu-item-topo">
+            <b>{{ curto(x) }}</b>
+            <span class="tu-item-n" :title="x.total + ' catecúmeno(s)'">{{ x.total }}</span>
+          </div>
+          <div class="tu-item-sub">👤 {{ [x.catequista, x.catequista_adj].filter(Boolean).join(' & ') || 'Sem catequista' }}</div>
+          <div class="tu-item-sub">🕘 {{ [x.dia, x.hora, x.local].filter(Boolean).join(' · ') || '—' }}</div>
+          <div class="tu-item-marcas">
+            <span v-if="x.status !== 'Activo'" class="tu-marca off">encerrada</span>
+            <span v-if="x.pauta && x.pauta.esperados" class="tu-marca" :class="x.pauta.feitos === x.pauta.esperados ? 'ok' : 'aviso'"
+                  title="Pauta marcada">📝 {{ x.pauta.feitos }}/{{ x.pauta.esperados }}</span>
+            <span v-if="x.renovacao && x.renovacao.esperados" class="tu-marca" :class="x.renovacao.feitos === x.renovacao.esperados ? 'ok' : ''"
+                  title="Renovações">💳 {{ x.renovacao.feitos }}/{{ x.renovacao.esperados }}</span>
+            <span v-if="x.problemas" class="tu-marca erro" title="Problemas nos dados (ver na turma)">⚠ {{ x.problemas }}</span>
+          </div>
+          <div v-for="n in achados(x)" :key="n" class="tu-item-achado">↳ {{ n }}</div>
+        </button>
       </div>
-    </aside>
+    </section>
+  </template>
 
-    <!-- ── Turma escolhida ── -->
-    <main class="tu-detalhe">
-      <div v-if="!sel" class="tu-vazio tu-vazio-grande">← Escolha uma turma.</div>
+  <!-- ══ Uma turma (ou "À espera de turma") ══ -->
+  <main v-else class="tu-detalhe">
+    <div class="tu-nav">
+      <button class="tu-btn" @click="fechar">← Todas as turmas</button>
+      <button class="tu-btn" @click="abrirGaveta">☰ Mudar de turma</button>
+      <span class="tu-espaco"></span>
+      <template v-if="sel !== PEND && planas.length > 1">
+        <button class="tu-btn" :disabled="!vizinha(-1)" @click="abrir(vizinha(-1))" :title="vizinha(-1) || ''">‹ Anterior</button>
+        <button class="tu-btn" :disabled="!vizinha(1)" @click="abrir(vizinha(1))" :title="vizinha(1) || ''">Seguinte ›</button>
+      </template>
+    </div>
 
       <!-- ── À espera de turma ── -->
-      <template v-else-if="sel === PEND">
-        <button class="tu-voltar" @click="fechar">← Turmas</button>
+      <template v-if="sel === PEND">
         <section class="tu-card tu-cabecalho">
           <div class="tu-cab-topo">
             <div>
@@ -219,8 +222,6 @@ function createTurmasApp() {
 
       <div v-else-if="!t" class="tu-loading"><div class="tu-spinner"></div></div>
       <template v-else>
-        <button class="tu-voltar" @click="fechar">← Turmas</button>
-
         <section class="tu-card tu-cabecalho">
           <div class="tu-cab-topo">
             <div>
@@ -385,8 +386,49 @@ function createTurmasApp() {
           </div>
         </section>
       </template>
-    </main>
-  </div>
+  </main>
+
+  <!-- ══ Gaveta: mudar de turma sem voltar à página principal ══ -->
+  <div v-if="gaveta" class="tu-gaveta-fundo" @click="gaveta = false"></div>
+  <aside class="tu-gaveta" :class="{ aberta: gaveta }" @keydown.esc="gaveta = false">
+    <div class="tu-gaveta-topo">
+      <b>Turmas de {{ ano }}</b>
+      <button class="tu-link" @click="gaveta = false" title="Fechar">✕</button>
+    </div>
+    <div class="tu-filtros">
+      <input ref="buscaGaveta" class="tu-search" v-model="busca" placeholder="Procurar turma, catequista, catecúmeno…">
+      <div class="tu-filtros-linha">
+        <select class="tu-select" v-model="filtroEstado">
+          <option value="Activo">Activas</option><option value="Inactivo">Encerradas</option><option value="">Todas</option>
+        </select>
+        <select class="tu-select" v-model="filtroFase">
+          <option value="">Todas as fases</option>
+          <option v-for="f in fases" :key="f" :value="f">{{ f }}</option>
+        </select>
+      </div>
+    </div>
+    <div class="tu-grupos">
+      <button class="tu-item tu-item-pendentes" :class="{ activo: sel === PEND, vazio: !lista.pendentes }" @click="escolherNaGaveta(PEND)">
+        <div class="tu-item-topo">
+          <b>📥 À espera de turma</b>
+          <span class="tu-item-n" :class="{ aviso: lista.pendentes }">{{ lista.pendentes || 0 }}</span>
+        </div>
+      </button>
+      <div v-if="!turmasVis.length" class="tu-vazio">Nenhuma turma com estes filtros.</div>
+      <div v-for="g in grupos" :key="g.fase" class="tu-grupo">
+        <div class="tu-grupo-titulo"><span>{{ g.fase || 'Sem fase' }}</span><span class="tu-conta">{{ g.turmas.length }}</span></div>
+        <button v-for="x in g.turmas" :key="x.name" class="tu-item"
+                :class="{ activo: x.name === sel, encerrada: x.status !== 'Activo' }" @click="escolherNaGaveta(x.name)">
+          <div class="tu-item-topo">
+            <b>{{ curto(x) }}</b>
+            <span class="tu-item-n">{{ x.total }}</span>
+          </div>
+          <div class="tu-item-sub">{{ [x.catequista, x.catequista_adj].filter(Boolean).join(' & ') || 'Sem catequista' }}</div>
+          <div v-for="n in achados(x)" :key="n" class="tu-item-achado">↳ {{ n }}</div>
+        </button>
+      </div>
+    </div>
+  </aside>
 </div>`,
 
     setup() {
@@ -505,6 +547,29 @@ function createTurmasApp() {
         return m;
       });
       const somaCatecumenos = computed(() => turmasVis.value.reduce((s, x) => s + (x.total || 0), 0));
+      // ── navegar entre turmas: gaveta, anterior / seguinte ──
+      const gaveta = ref(false);
+      const buscaGaveta = ref(null);
+      let scrollPrincipal = 0;      // ao voltar à página principal, fica-se onde se estava
+      function abrirGaveta() {
+        gaveta.value = true;
+        setTimeout(() => {
+          const el = buscaGaveta.value;
+          if (el && !(frappe.utils.is_xs() || frappe.utils.is_sm())) el.focus();
+          const activo = document.querySelector('.tu-gaveta .tu-item.activo');
+          if (activo) activo.scrollIntoView({ block: 'center' });
+        }, 50);
+      }
+      function escolherNaGaveta(nome) {
+        gaveta.value = false;
+        abrir(nome);
+      }
+      // as turmas pela ordem em que se vêem (com os filtros), para "Anterior" / "Seguinte"
+      const planas = computed(() => grupos.value.reduce((a, g) => a.concat(g.turmas.map((x) => x.name)), []));
+      const vizinha = (d) => {
+        const i = planas.value.indexOf(sel.value);
+        return i < 0 ? '' : (planas.value[i + d] || '');
+      };
       const alternarGrupo = (f) => {
         fechados.value = fechados.value.includes(f) ? fechados.value.filter((x) => x !== f) : fechados.value.concat(f);
       };
@@ -519,6 +584,8 @@ function createTurmasApp() {
       }
       function abrir(nome, semHistorico) {
         if (!nome) return;
+        if (!sel.value) scrollPrincipal = window.scrollY;
+        gaveta.value = false;
         if (nome === PEND) {
           sel.value = PEND;
           t.value = null;
@@ -527,7 +594,7 @@ function createTurmasApp() {
             window.history.replaceState(null, null, '/app/turmas/pendentes');
           }
           carregarPendentes();
-          if (frappe.utils.is_xs() || frappe.utils.is_sm()) window.scrollTo(0, 0);
+          window.scrollTo(0, 0);
           return;
         }
         if (sel.value !== nome) {
@@ -542,13 +609,15 @@ function createTurmasApp() {
         const url = '/app/turmas/' + encodeURIComponent(nome);
         if (!semHistorico && window.location.pathname !== url) window.history.replaceState(null, null, url);
         carregarTurma(nome);
-        if (frappe.utils.is_xs() || frappe.utils.is_sm()) window.scrollTo(0, 0);
+        window.scrollTo(0, 0);
       }
       function fechar() {
         sel.value = '';
         t.value = null;
         marcadas.value = [];
+        gaveta.value = false;
         window.history.replaceState(null, null, '/app/turmas');
+        Vue.nextTick(() => window.scrollTo(0, scrollPrincipal));
       }
       // /app/turmas/<turma>: abre essa turma (ao entrar na página ou ao voltar a ela)
       function seguirRota(voltou) {
@@ -866,6 +935,7 @@ function createTurmasApp() {
       onMounted(() => carregarLista());
 
       return {
+        gaveta, buscaGaveta, abrirGaveta, escolherNaGaveta, planas, vizinha,
         PEND, pd, escolha, marcadasP, buscaP, turmasDaFase, faseDe, projeccao, pendVis, gruposP, comEscolha,
         marcarGrupo, mudarEscolha, alocarLista, data,
         lista, ano, aCarregar, busca, filtroEstado, filtroFase, filtroLocal, fechados, sel, t, buscaT, marcadas, verHistorico,
