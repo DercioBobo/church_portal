@@ -74,6 +74,10 @@ function createTurmasApp() {
         </select>
         <span class="tu-espaco"></span>
         <span class="tu-small tu-muted">{{ turmasVis.length }} turma(s) · {{ somaCatecumenos }} catecúmenos</span>
+        <span class="tu-vista" role="group" aria-label="Vista">
+          <button :class="{ activo: vista === 'cartoes' }" @click="mudarVista('cartoes')" title="Ver em cartões">▦ Cartões</button>
+          <button :class="{ activo: vista === 'tabela' }" @click="mudarVista('tabela')" title="Ver em tabela">☰ Tabela</button>
+        </span>
       </div>
     </div>
 
@@ -87,6 +91,31 @@ function createTurmasApp() {
     <div v-if="aCarregar && !lista.turmas" class="tu-loading"><div class="tu-spinner"></div></div>
     <div v-else-if="!turmasVis.length" class="tu-card tu-vazio">Nenhuma turma com estes filtros.</div>
     <!-- todas juntas, pela ordem do percurso (1ª Fase … 3º Ano de Crisma) -->
+    <div v-else-if="vista === 'tabela'" class="tu-card tu-tabela-wrap">
+      <table class="tu-tabela-turmas">
+        <thead><tr>
+          <th>Turma</th><th>Fase</th><th>Catequista(s)</th><th>Dia · Hora</th><th>Local</th>
+          <th class="num">Catec.</th><th class="num">Pauta</th><th class="num">Renov.</th><th class="num">Probl.</th>
+        </tr></thead>
+        <tbody>
+          <tr v-for="x in turmasVis" :key="x.name" :class="{ encerrada: x.status !== 'Activo' }" @click="abrir(x.name)">
+            <td data-l="Turma"><b>{{ curto(x) }}</b>
+              <span v-if="x.status !== 'Activo'" class="tu-marca off">encerrada</span>
+              <div v-for="n in achados(x)" :key="n" class="tu-item-achado">↳ {{ n }}</div></td>
+            <td data-l="Fase">{{ x.fase || '—' }}</td>
+            <td data-l="Catequista(s)">{{ [x.catequista, x.catequista_adj].filter(Boolean).join(' & ') || 'Sem catequista' }}</td>
+            <td data-l="Dia · Hora">{{ [x.dia, x.hora].filter(Boolean).join(' · ') || '—' }}</td>
+            <td data-l="Local">{{ x.local || '—' }}</td>
+            <td data-l="Catecúmenos" class="num"><b>{{ x.total }}</b></td>
+            <td data-l="Pauta" class="num"><span v-if="x.pauta && x.pauta.esperados" class="tu-marca"
+                :class="x.pauta.feitos === x.pauta.esperados ? 'ok' : 'aviso'">{{ x.pauta.feitos }}/{{ x.pauta.esperados }}</span><span v-else class="tu-muted">—</span></td>
+            <td data-l="Renovações" class="num"><span v-if="x.renovacao && x.renovacao.esperados" class="tu-marca"
+                :class="x.renovacao.feitos === x.renovacao.esperados ? 'ok' : ''">{{ x.renovacao.feitos }}/{{ x.renovacao.esperados }}</span><span v-else class="tu-muted">—</span></td>
+            <td data-l="Problemas" class="num"><span v-if="x.problemas" class="tu-marca erro">⚠ {{ x.problemas }}</span><span v-else class="tu-muted">—</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
     <div v-else class="tu-cartoes">
         <button v-for="x in turmasVis" :key="x.name" class="tu-cartao"
                 :class="{ encerrada: x.status !== 'Activo' }" @click="abrir(x.name)">
@@ -148,7 +177,7 @@ function createTurmasApp() {
               <b>{{ marcadasP.length }} seleccionado(s)</b>
               <select class="tu-select" @change="mudarEscolha($event)">
                 <option value="__">Pôr na turma…</option>
-                <option v-for="x in pd.turmas" :key="x.name" :value="x.name">{{ x.name }} ({{ projeccao(x) }})</option>
+                <option v-for="x in pd.turmas" :key="x.name" :value="x.name">{{ x.name }} ({{ projeccao(x) }}){{ catequistas(x) ? ' — ' + catequistas(x) : '' }}</option>
               </select>
               <button class="tu-btn tu-btn-primario" @click="alocarLista(pd.pendentes.filter((r) => marcadasP.includes(r.name)))">✓ Alocar seleccionados</button>
               <button class="tu-link" @click="marcadasP = []">limpar</button>
@@ -160,10 +189,11 @@ function createTurmasApp() {
               <div>
                 <b>{{ g.fase || 'Sem fase' }}</b> <span class="tu-muted tu-small">{{ g.linhas.length }} à espera</span>
                 <div class="tu-turmas-fase">
-                  <span v-for="x in turmasDaFase(g.fase)" :key="x.name" class="tu-marca"
+                  <span v-for="x in turmasDaFase(g.fase)" :key="x.name" class="tu-marca tu-marca-turma"
                         :class="{ erro: pd.tamanhos.maximo && projeccao(x) > pd.tamanhos.maximo, ok: projeccao(x) <= (pd.tamanhos.ideal || 999) }"
                         :title="x.total + ' agora → ' + projeccao(x) + ' com as escolhas desta página'">
-                    {{ curto(x) }} · {{ x.total }}<template v-if="projeccao(x) !== x.total"> → {{ projeccao(x) }}</template></span>
+                    <span>{{ curto(x) }} · {{ x.total }}<template v-if="projeccao(x) !== x.total"> → {{ projeccao(x) }}</template></span>
+                    <span class="tu-marca-cat">👤 {{ catequistas(x) || 'Sem catequista' }}</span></span>
                   <span v-if="g.fase && !turmasDaFase(g.fase).length" class="tu-aviso tu-small">Não há turma activa desta fase em {{ ano }}.</span>
                   <span v-if="!g.fase" class="tu-muted tu-small">Sem fase no registo: escolha a turma à mão (a fase passa a ser a da turma).</span>
                 </div>
@@ -198,10 +228,10 @@ function createTurmasApp() {
                     <select class="tu-select tu-select-celula tu-select-turma" v-model="escolha[r.name]">
                       <option value="">— escolher —</option>
                       <optgroup v-if="turmasDaFase(r.fase).length" :label="r.fase">
-                        <option v-for="x in turmasDaFase(r.fase)" :key="x.name" :value="x.name">{{ curto(x) }} ({{ projeccao(x) }})</option>
+                        <option v-for="x in turmasDaFase(r.fase)" :key="x.name" :value="x.name">{{ curto(x) }} ({{ projeccao(x) }}){{ catequistas(x) ? ' — ' + catequistas(x) : '' }}</option>
                       </optgroup>
                       <optgroup label="Outras fases">
-                        <option v-for="x in pd.turmas.filter((y) => y.fase !== r.fase)" :key="x.name" :value="x.name">{{ curto(x) }} ({{ projeccao(x) }})</option>
+                        <option v-for="x in pd.turmas.filter((y) => y.fase !== r.fase)" :key="x.name" :value="x.name">{{ curto(x) }} ({{ projeccao(x) }}){{ catequistas(x) ? ' — ' + catequistas(x) : '' }}</option>
                       </optgroup>
                     </select>
                     <div v-if="escolha[r.name] && escolha[r.name] === r.sugestao" class="tu-small tu-muted">sugerida</div>
@@ -480,6 +510,9 @@ function createTurmasApp() {
         });
       }
       const turmasDaFase = (f) => (f && pd.value ? pd.value.turmas.filter((x) => x.fase === f) : []);
+      // "Neide Bernardo Murrure & Cássia Elisio" → "Neide Murrure & Cássia Elisio" (primeiro e último nome)
+      const nomeCurto = (n) => { const p = String(n).trim().split(/\s+/); return p.length > 2 ? p[0] + ' ' + p[p.length - 1] : p.join(' '); };
+      const catequistas = (x) => [x.catequista, x.catequista_adj].filter(Boolean).map(nomeCurto).join(' & ');
       const faseDe = (nome) => ((pd.value && pd.value.turmas.find((x) => x.name === nome)) || {}).fase;
       // quantos ficam na turma com as escolhas desta página (antes de alocar)
       const projeccao = (x) => x.total + Object.values(escolha.value).filter((n) => n === x.name).length;
@@ -925,7 +958,17 @@ function createTurmasApp() {
 
       onMounted(() => carregarLista());
 
+      // Vista da página principal (cartões / tabela), lembrada neste browser
+      let vistaGuardada = 'cartoes';
+      try { if (localStorage.getItem('tu-vista') === 'tabela') vistaGuardada = 'tabela'; } catch (e) { /* sem storage */ }
+      const vista = ref(vistaGuardada);
+      function mudarVista(v) {
+        vista.value = v;
+        try { localStorage.setItem('tu-vista', v); } catch (e) { /* sem storage */ }
+      }
+
       return {
+        vista, mudarVista, catequistas,
         gaveta, buscaGaveta, abrirGaveta, escolherNaGaveta, planas, vizinha,
         PEND, pd, escolha, marcadasP, buscaP, turmasDaFase, faseDe, projeccao, pendVis, gruposP, comEscolha,
         marcarGrupo, mudarEscolha, alocarLista, data,

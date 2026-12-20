@@ -149,7 +149,7 @@ frappe.pages['painel-catequese'].on_page_load = function (wrapper) {
     const oculto = !visivel(e);
     return `
     <a class="pc-app${sel ? ' pc-sel' : ''}${oculto ? ' pc-oculto' : ''}" href="${esc(e.href)}">
-      <span class="pc-app-i">${esc(e.icone)}</span>
+      <span class="pc-app-i">${esc(e.icone)}${e.contagem ? `<span class="pc-contagem">${esc(e.contagem > 99 ? '99+' : e.contagem)}</span>` : ''}</span>
       <span class="pc-app-n">${esc(e.titulo)}</span>
       ${editar ? `<button type="button" class="pc-olho" data-href="${esc(e.href)}"
          title="${oculto ? __('Mostrar no painel') : __('Esconder do painel')}">${oculto ? '👁' : '✕'}</button>` : ''}
@@ -163,7 +163,7 @@ frappe.pages['painel-catequese'].on_page_load = function (wrapper) {
     $root.removeClass('pc-editar');
     areas = (d.grupos || []).map((g) => ({
       nome: g.nome,
-      itens: g.paginas.map((p) => ({ href: '/app/' + p.name, titulo: p.titulo, icone: p.icone, area: g.nome })),
+      itens: g.paginas.map((p) => ({ href: '/app/' + p.name, titulo: p.titulo, icone: p.icone, area: g.nome, contagem: p.contagem })),
     }));
     // Atalhos dos registos: no separador do seu grupo (junto das páginas desse grupo) ou num novo
     (d.registos || []).forEach((r) => {

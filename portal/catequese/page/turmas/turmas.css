@@ -226,12 +226,47 @@
   display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; align-items: flex-start;
   padding: 12px 14px; background: var(--tu-soft); border-bottom: 1px solid var(--tu-border);
 }
-.tu-turmas-fase { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 6px; align-items: center; }
+.tu-turmas-fase { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; align-items: stretch; }
+/* turma + catequistas, em duas linhas */
+.tu-marca-turma { display: inline-flex; flex-direction: column; border-radius: 8px; padding: 3px 8px; line-height: 16px; }
+.tu-marca-cat { font-weight: 500; font-size: 0.68rem; opacity: 0.85; }
 .tu-select-turma { min-width: 200px; }
 .tu-barra.tu-card { border-radius: 14px; }
 
+/* Vista cartões / tabela */
+.tu-vista { display: inline-flex; border: 1px solid var(--tu-linha); border-radius: 8px; overflow: hidden; flex-shrink: 0; }
+.tu-vista button {
+  height: 30px; padding: 0 10px; border: 0; background: var(--tu-card); color: var(--tu-muted);
+  font-size: 0.78rem; font-weight: 600; cursor: pointer; white-space: nowrap;
+}
+.tu-vista button + button { border-left: 1px solid var(--tu-linha); }
+.tu-vista button.activo { background: var(--tu-azul); color: #fff; }
+.tu-tabela-wrap { overflow-x: auto; }
+.tu-tabela-turmas { width: 100%; border-collapse: collapse; font-size: 0.84rem; }
+.tu-tabela-turmas th {
+  text-align: left; padding: 9px 10px; font-size: 0.68rem; font-weight: 800; text-transform: uppercase;
+  letter-spacing: 0.05em; color: var(--tu-muted); background: var(--tu-soft); white-space: nowrap;
+}
+.tu-tabela-turmas td { padding: 9px 10px; border-top: 1px solid var(--tu-border); vertical-align: top; }
+.tu-tabela-turmas .num { text-align: center; white-space: nowrap; }
+.tu-tabela-turmas tbody tr { cursor: pointer; }
+.tu-tabela-turmas tbody tr:hover { background: var(--tu-soft); }
+.tu-tabela-turmas tr.encerrada { opacity: 0.65; }
+.tu-tabela-turmas td b { color: var(--tu-azul-text); }
+
 /* Telemóvel / tablet */
 @media (max-width: 900px) {
+  .tu-vista { width: 100%; }
+  .tu-vista button { flex: 1; height: 36px; }
+  .tu-tabela-turmas thead { display: none; }
+  .tu-tabela-turmas, .tu-tabela-turmas tbody, .tu-tabela-turmas tr, .tu-tabela-turmas td { display: block; width: 100%; }
+  .tu-tabela-turmas tr { border-top: 1px solid var(--tu-border); padding: 8px 12px; }
+  .tu-tabela-turmas td { border: 0; padding: 3px 0; display: flex; gap: 8px; text-align: left; }
+  .tu-tabela-turmas td::before {
+    content: attr(data-l); flex: 0 0 96px; font-size: 0.66rem; font-weight: 700; text-transform: uppercase; color: var(--tu-muted);
+  }
+  .tu-tabela-turmas td:first-child { display: block; }
+  .tu-tabela-turmas td:first-child::before { content: none; }
   #tu-app { padding: 10px 10px 40px; }
   .tu-head { padding: 12px 14px; }
   .tu-head h1 { font-size: 1.15rem; }

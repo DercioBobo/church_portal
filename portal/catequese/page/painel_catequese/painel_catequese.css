@@ -140,7 +140,7 @@
    seguintes ficam com altura 0 e escondidas */
 .pc-recentes .pc-grelha {
   grid-template-rows: auto; grid-auto-rows: 0; row-gap: 0; overflow: hidden;
-  padding-top: 3px;   /* espaço para o ícone subir ao passar o rato */
+  padding-top: 8px;   /* espaço para o ícone subir ao passar o rato e para o número no canto */
 }
 .pc-recentes h2 {
   margin: 0 0 4px; text-align: center; font-size: 0.68rem; font-weight: 700; text-transform: uppercase;
@@ -164,6 +164,14 @@
   font-size: 1.75rem; background: var(--pc-card); border: 1px solid var(--pc-border);
   box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06); transition: transform 0.12s;
 }
+.pc-app-i { position: relative; }
+/* número no ícone (ex.: quantos estão à espera de turma), como as notificações do telemóvel */
+.pc-contagem {
+  position: absolute; top: -6px; right: -8px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px;
+  background: #dc2626; color: #fff; font-size: 0.7rem; font-weight: 700; line-height: 20px; text-align: center;
+  border: 2px solid var(--pc-card); box-sizing: content-box;
+}
+.pc-editar .pc-contagem { display: none; }
 .pc-app:hover .pc-app-i { transform: translateY(-2px); }
 .pc-app:active .pc-app-i { transform: scale(0.94); }
 .pc-app-n {

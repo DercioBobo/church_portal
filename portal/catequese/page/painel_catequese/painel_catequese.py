@@ -167,6 +167,17 @@ def get_painel():
             "ordem": meta.get("ordem", 99),
             "descricao": meta.get("descricao", ""),
         })
+        # A vista "À espera de turma" da página Turmas tem atalho próprio, com o número no ícone
+        if p.name == "turmas":
+            paginas.append({
+                "name": "turmas/pendentes",
+                "titulo": "À espera de turma",
+                "icone": "📥",
+                "grupo": "Ano lectivo",
+                "ordem": 0.5,
+                "descricao": "Quem não tem turma (ou está numa turma encerrada): turma sugerida e alocar.",
+                "contagem": _pendentes(),
+            })
 
     grupos = []
     for g in GRUPOS:
@@ -182,6 +193,14 @@ def get_painel():
         "ano": ano_actual(),
         "utilizador": frappe.utils.get_fullname(frappe.session.user).split(" ")[0],
     }
+
+
+def _pendentes():
+    try:
+        from portal.catequese.page.turmas.turmas import _contar_pendentes
+        return _contar_pendentes()
+    except Exception:
+        return None
 
 
 def _resumo():
