@@ -3,6 +3,8 @@ Abrir e Encerrar Ano — lista de verificação do fim de um ano lectivo e da
 preparação do seguinte. O estado de cada passo é calculado a partir dos dados.
 """
 
+from urllib.parse import quote
+
 import frappe
 from frappe import _
 from frappe.utils import now_datetime
@@ -112,9 +114,7 @@ def _passos_encerrar(ano, seguinte):
                 nota += " — a fase não tem \"Fase Seguinte\" configurada"
         item = {"texto": f, "estado": estado, "nota": nota}
         if activas:
-            item["accao"] = _novo("Novo apuramento", "Apuramento de Turmas", {
-                "ano_lectivo_actual": ano, "ano_lectivo_seguinte": seguinte, "fase_actual": f,
-            })
+            item["accao"] = _rota("Apurar", f"/app/apuramento/{quote(f)}?ano={ano}")
             if not seguinte_de.get(f) and f != "Sem fase":
                 item["accao_extra"] = _rota("Configurar fase", f"/app/fase/{f}")
         itens.append(item)
@@ -123,7 +123,8 @@ def _passos_encerrar(ano, seguinte):
         f"{faltam} fase(s) com turmas por apurar. O apuramento cria as turmas de {seguinte} "
         "e encerra as deste ano." if faltam else
         ("Todas as fases foram apuradas." if turmas else "Não há turmas neste ano."),
-        [_rota("Pauta", "/app/pauta"), _rota("Ver apuramentos", "/app/apuramento-de-turmas")], itens))
+        [_rota("Apuramento", f"/app/apuramento?ano={ano}"), _rota("Pauta", "/app/pauta"),
+         _rota("Ver apuramentos", "/app/apuramento-de-turmas")], itens))
 
     # 3. Turmas que ficaram activas
     activas = [t.name for t in turmas if t.status == "Activo"]

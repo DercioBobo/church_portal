@@ -51,6 +51,10 @@ PAGINAS = {
         "icone": "📝", "grupo": "Ano lectivo", "ordem": 3,
         "descricao": "Transita, Permanece ou Desistente: o que cada catequista já marcou e as turmas que faltam.",
     },
+    "apuramento": {
+        "icone": "🎓", "grupo": "Ano lectivo", "ordem": 4,
+        "descricao": "Fechar as turmas de cada fase e criar as do ano seguinte: pauta, verificação, pré-visualização.",
+    },
     "plano-anual": {
         "icone": "🗓️", "grupo": "Planeamento", "ordem": 1,
         "descricao": "Actividades do ano: datas, responsáveis, estado e orçamento.",
@@ -80,7 +84,7 @@ REGISTOS = [
     # Ano lectivo: o ciclo das turmas
     ("Inscricao", "Inscrições", "🧾", "Ano lectivo"),
     ("Alocacao em Massa", "Alocação em Massa", "📥", "Ano lectivo"),
-    ("Apuramento de Turmas", "Apuramento de Turmas", "🎓", "Ano lectivo"),
+    ("Apuramento de Turmas", "Apuramentos (registos)", "🗂️", "Ano lectivo"),
     ("Troca de Turma", "Troca de Turma", "🔀", "Ano lectivo"),
     ("Transferencia de Catecumeno", "Transferências", "🚪", "Ano lectivo"),
     # Sacramentos

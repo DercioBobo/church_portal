@@ -9,6 +9,13 @@
 
 frappe.ui.form.on('Apuramento de Turmas', {
     refresh: function (frm) {
+        // A página Apuramento faz o mesmo passo a passo (e cria/submete este documento)
+        if (frm.doc.fase_actual && frappe.user.has_role(['System Manager', 'Coordenador Catequese'])) {
+            frm.add_custom_button(__('↗ Página Apuramento'), function () {
+                window.location.href = '/app/apuramento/' + encodeURIComponent(frm.doc.fase_actual)
+                    + (frm.doc.ano_lectivo_actual ? '?ano=' + encodeURIComponent(frm.doc.ano_lectivo_actual) : '');
+            });
+        }
         // Só mostrar botões se não estiver submetido
         if (frm.doc.docstatus === 0) {
 

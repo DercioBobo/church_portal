@@ -2093,3 +2093,67 @@ class TestPaginaTurmasPendentes(BaseCatequese):
         # o ocupado já tem turma activa: falha tudo e o preso também não é alocado
         self.assertRaises(frappe.ValidationError, alocar, json.dumps({preso.name: nova.name, ocupado.name: nova.name}))
         frappe.db.rollback()
+
+class TestPaginaApuramento(BaseCatequese):
+    def _pauta(self, origem, resultados):
+        for nome, res in resultados.items():
+            frappe.db.set_value("Turma Catecumenos", {"parent": origem.name, "catecumeno": nome}, "pre_avaliacao", res)
+
+    def test_resumo_e_fase_mostram_a_pauta(self):
+        from portal.catequese.page.apuramento.apuramento import get_fase, get_resumo
+
+        cs = [catecumeno(f"_Teste PA Res {i}") for i in range(3)]
+        f = fase("_Teste PA Fase Res", fase_seguinte_transita=FASE_B)
+        origem = turma(f, cs)
+        self._pauta(origem, {cs[0].name: "Transita", cs[1].name: "Permanece"})
+
+        linha = next(x for x in get_resumo(ANO)["fases"] if x["fase"] == f)
+        self.assertEqual(linha["abertas"], 1)
+        self.assertEqual((linha["pauta"]["Transita"], linha["pauta"]["Permanece"], linha["pauta"]["sem"]), (1, 1, 1))
+        self.assertEqual(linha["fase_seguinte"], FASE_B)
+
+        d = get_fase(ANO, f)
+        self.assertEqual({i["catecumeno"] for i in d["itens"]}, {c.name for c in cs})
+        self.assertTrue(all(i["linha"] for i in d["itens"]))     # cada um tem a sua linha (para gravar a pauta)
+        self.assertEqual(d["regra"]["fase_seguinte"], FASE_B)
+        self.assertEqual(d["seguinte"], ANO_SEGUINTE)
+
+    def test_executar_submete_o_apuramento_e_desfazer_volta_atras(self):
+        from portal.catequese.page.apuramento.apuramento import desfazer, executar, get_fase, pre_visualizar
+
+        cs = [catecumeno(f"_Teste PA Ex {i}") for i in range(3)]
+        f = fase("_Teste PA Fase Ex", fase_seguinte_transita=FASE_B)
+        origem = turma(f, cs)
+        self._pauta(origem, {cs[0].name: "Transita", cs[1].name: "Transita", cs[2].name: "Desistente"})
+        opcoes = json.dumps({"tamanho_minimo": 2, "tamanho_ideal": 3, "tamanho_maximo": 4})
+
+        prev = pre_visualizar(ANO, f, json.dumps([origem.name]), opcoes)
+        self.assertEqual(prev["totais"]["transitam"], 2)
+        self.assertEqual(prev["desistentes"], [cs[2].name])
+
+        r = executar(ANO, f, json.dumps([origem.name]), opcoes)
+        self.assertEqual(frappe.db.get_value("Apuramento de Turmas", r["name"], "docstatus"), 1)
+        self.assertTrue(r["name"].startswith(f"APT-{ANO}-"))
+        self.assertEqual(frappe.db.get_value("Turma", origem.name, "status"), "Inactivo")
+        self.assertEqual(frappe.db.get_value("Catecumeno", cs[0].name, "fase"), FASE_B)
+        self.assertEqual(frappe.db.get_value("Catecumeno", cs[2].name, "status"), "Inactivo")
+        self.assertEqual(get_fase(ANO, f)["turmas"][0]["apurada_em"], r["name"])
+
+        desfazer(r["name"])
+        self.assertEqual(frappe.db.get_value("Turma", origem.name, "status"), "Activo")
+        self.assertEqual(frappe.db.get_value("Catecumeno", cs[0].name, ["turma", "fase"]), (origem.name, f))
+
+        # depois de desfeito pode apurar-se de novo (nome novo, sem chocar com o cancelado)
+        r2 = executar(ANO, f, json.dumps([origem.name]), opcoes)
+        self.assertNotEqual(r2["name"], r["name"])
+
+    def test_executar_recusa_sem_pauta_e_turma_de_outra_fase(self):
+        from portal.catequese.page.apuramento.apuramento import executar
+
+        c = catecumeno("_Teste PA Sem Pauta")
+        f = fase("_Teste PA Fase Sem", fase_seguinte_transita=FASE_B)
+        origem = turma(f, [c])
+        outra = turma(FASE_A)
+        self.assertRaises(frappe.ValidationError, executar, ANO, f, json.dumps([origem.name]), "{}")
+        self.assertRaises(frappe.ValidationError, executar, ANO, f, json.dumps([outra.name]), "{}")
+        self.assertEqual(frappe.db.get_value("Turma", origem.name, "status"), "Activo")
