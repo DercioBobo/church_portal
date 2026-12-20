@@ -1,0 +1,709 @@
+/* global frappe, Vue, cq */
+// Turmas — navegar pelas turmas do ano e gerir cada uma num só ecrã (Vue 3 CDN, sem build).
+// Servidor: turmas.py (mesmas regras do formulário da Turma). /app/turmas/<turma> abre essa turma.
+
+frappe.pages['turmas'].on_page_load = function (wrapper) {
+  frappe.ui.make_app_page({ parent: wrapper, title: __('Turmas'), single_column: true });
+
+  function _mountApp() {
+    const mount = document.createElement('div');
+    wrapper.querySelector('.page-content').appendChild(mount);
+    wrapper.tuApp = createTurmasApp().mount(mount);
+    wrapper.tuApp.seguirRota();
+  }
+
+  if (window.Vue) {
+    _mountApp();
+  } else {
+    const script = document.createElement('script');
+    script.src = 'https://unpkg.com/vue@3.4.21/dist/vue.global.prod.js';
+    script.onload = _mountApp;
+    script.onerror = function () {
+      const s2 = document.createElement('script');
+      s2.src = 'https://cdn.jsdelivr.net/npm/vue@3.4.21/dist/vue.global.prod.js';
+      s2.onload = _mountApp;
+      document.head.appendChild(s2);
+    };
+    document.head.appendChild(script);
+  }
+};
+
+frappe.pages['turmas'].on_page_show = function (wrapper) {
+  if (wrapper.tuApp && wrapper.tuApp.seguirRota) wrapper.tuApp.seguirRota(true);
+};
+
+function createTurmasApp() {
+  const { createApp, ref, computed, onMounted } = Vue;
+  const API = 'portal.catequese.page.turmas.turmas.';
+  const PAUTA = ['', 'Transita', 'Permanece', 'Desistente'];
+  const RENOV = ['', 'Sim', 'Não', 'Isento'];
+  const ESTADOS = ['Activo', 'Pendente', 'Inativo'];
+
+  return createApp({
+    template: `
+<div id="tu-app">
+  <div class="tu-head">
+    <div>
+      <h1>🏫 Turmas</h1>
+      <p class="tu-muted">Escolha uma turma à esquerda: catecúmenos, pauta, renovações e movimentos num só sítio.</p>
+    </div>
+    <div class="tu-head-accoes">
+      <select class="tu-select" v-model="ano" @change="carregarLista(true)" title="Ano lectivo">
+        <option v-for="a in lista.anos || []" :key="a" :value="a">{{ a }}</option>
+      </select>
+      <button class="tu-btn tu-btn-primario" @click="novaTurma">＋ Nova turma</button>
+      <button class="tu-btn" @click="recarregar" :disabled="aCarregar" title="Recarregar">↻</button>
+    </div>
+  </div>
+
+  <div class="tu-corpo" :class="{ 'com-turma': !!sel }">
+    <!-- ── Lista de turmas ── -->
+    <aside class="tu-lista">
+      <div class="tu-filtros">
+        <input class="tu-search" v-model="busca" placeholder="Procurar turma, catequista, catecúmeno…">
+        <div class="tu-filtros-linha">
+          <select class="tu-select" v-model="filtroEstado">
+            <option value="Activo">Activas</option><option value="Inactivo">Encerradas</option><option value="">Todas</option>
+          </select>
+          <select class="tu-select" v-model="filtroFase">
+            <option value="">Todas as fases</option>
+            <option v-for="f in fases" :key="f" :value="f">{{ f }}</option>
+          </select>
+          <select v-if="locais.length > 1" class="tu-select" v-model="filtroLocal">
+            <option value="">Todos os locais</option>
+            <option v-for="l in locais" :key="l" :value="l">{{ l }}</option>
+          </select>
+        </div>
+        <div class="tu-small tu-muted">{{ turmasVis.length }} turma(s) · {{ somaCatecumenos }} catecúmenos</div>
+      </div>
+
+      <div v-if="aCarregar && !lista.turmas" class="tu-loading"><div class="tu-spinner"></div></div>
+      <div v-else-if="!turmasVis.length" class="tu-vazio">Nenhuma turma com estes filtros.</div>
+      <div v-else class="tu-grupos">
+        <div v-for="g in grupos" :key="g.fase" class="tu-grupo">
+          <button class="tu-grupo-titulo" @click="alternarGrupo(g.fase)">
+            <span>{{ fechados.includes(g.fase) ? '▸' : '▾' }} {{ g.fase || 'Sem fase' }}</span>
+            <span class="tu-conta">{{ g.turmas.length }}</span>
+          </button>
+          <template v-if="!fechados.includes(g.fase)">
+            <button v-for="x in g.turmas" :key="x.name" class="tu-item"
+                    :class="{ activo: x.name === sel, encerrada: x.status !== 'Activo' }" @click="abrir(x.name)">
+              <div class="tu-item-topo">
+                <b>{{ curto(x) }}</b>
+                <span class="tu-item-n" :title="x.total + ' catecúmeno(s)'">{{ x.total }}</span>
+              </div>
+              <div class="tu-item-sub">{{ [x.catequista, x.catequista_adj].filter(Boolean).join(' & ') || 'Sem catequista' }}</div>
+              <div class="tu-item-sub">{{ [x.dia, x.hora, x.local].filter(Boolean).join(' · ') || '—' }}</div>
+              <div class="tu-item-marcas">
+                <span v-if="x.status !== 'Activo'" class="tu-marca off">encerrada</span>
+                <span v-if="x.pauta && x.pauta.esperados" class="tu-marca" :class="x.pauta.feitos === x.pauta.esperados ? 'ok' : 'aviso'"
+                      title="Pauta marcada">📝 {{ x.pauta.feitos }}/{{ x.pauta.esperados }}</span>
+                <span v-if="x.renovacao && x.renovacao.esperados" class="tu-marca" :class="x.renovacao.feitos === x.renovacao.esperados ? 'ok' : ''"
+                      title="Renovações">💳 {{ x.renovacao.feitos }}/{{ x.renovacao.esperados }}</span>
+                <span v-if="x.problemas" class="tu-marca erro" title="Problemas nos dados (ver na turma)">⚠ {{ x.problemas }}</span>
+              </div>
+              <div v-for="n in achados(x)" :key="n" class="tu-item-achado">↳ {{ n }}</div>
+            </button>
+          </template>
+        </div>
+      </div>
+    </aside>
+
+    <!-- ── Turma escolhida ── -->
+    <main class="tu-detalhe">
+      <div v-if="!sel" class="tu-vazio tu-vazio-grande">← Escolha uma turma.</div>
+      <div v-else-if="!t" class="tu-loading"><div class="tu-spinner"></div></div>
+      <template v-else>
+        <button class="tu-voltar" @click="fechar">← Turmas</button>
+
+        <section class="tu-card tu-cabecalho">
+          <div class="tu-cab-topo">
+            <div>
+              <div class="tu-pills">
+                <span class="tu-pill" :class="T.status === 'Activo' ? 'ok' : 'off'">{{ T.status === 'Activo' ? 'Activa' : 'Encerrada' }}</span>
+                <span class="tu-pill">{{ T.ano_lectivo }}</span>
+                <span class="tu-pill">{{ T.fase }}</span>
+                <span v-if="t.fase.fase_de_sacramento" class="tu-pill sac">✝ {{ t.fase.sacramento }}</span>
+              </div>
+              <h2>{{ T.name }}</h2>
+              <p class="tu-muted">
+                {{ [T.dia, T.hora, T.local].filter(Boolean).join(' · ') || 'Dia, hora e local por definir' }}
+                <template v-if="T.catecismo"> · 📖 {{ T.catecismo }}</template>
+              </p>
+              <p class="tu-catequistas">
+                <span v-if="T.catequista">👤 <a :href="'/app/catequista/' + encodeURIComponent(T.catequista)">{{ T.catequista }}</a>
+                  <span v-if="T.contacto" v-html="tel(T.contacto)"></span></span>
+                <span v-if="T.catequista_adj">👤 <a :href="'/app/catequista/' + encodeURIComponent(T.catequista_adj)">{{ T.catequista_adj }}</a>
+                  <span v-if="T.contacto_adj" v-html="tel(T.contacto_adj)"></span></span>
+                <span v-if="!T.catequista && !T.catequista_adj" class="tu-aviso">Sem catequista</span>
+              </p>
+              <p v-if="T.observacoes" class="tu-obs">{{ T.observacoes }}</p>
+            </div>
+            <div class="tu-cab-accoes">
+              <button class="tu-btn" @click="editarTurma">✏️ Editar</button>
+              <button class="tu-btn" @click="imprimir">🖨 Imprimir</button>
+              <button class="tu-btn" @click="formulario" title="Abrir o formulário nativo da Turma">↗ Formulário</button>
+            </div>
+          </div>
+          <div v-if="t.apuramento" class="tu-faixa info">
+            Esta turma já foi apurada em <a :href="'/app/apuramento-de-turmas/' + encodeURIComponent(t.apuramento)">{{ t.apuramento }}</a>:
+            mudar a pauta aqui já não altera o apuramento.
+          </div>
+          <div v-else-if="T.status !== 'Activo'" class="tu-faixa info">Turma encerrada: fica como histórico. Não se acrescentam catecúmenos.</div>
+        </section>
+
+        <div class="tu-kpis">
+          <div class="tu-kpi"><b>{{ C.activos }}</b><span>activos</span>
+            <small v-if="C.pendentes" class="tu-aviso">+{{ C.pendentes }} pendente(s)</small></div>
+          <div class="tu-kpi"><b>{{ C.masculino }}<small> / {{ C.feminino }}</small></b><span>rapazes / raparigas</span></div>
+          <div class="tu-kpi"><b>{{ idadeTipica || '—' }}</b><span>idade típica</span></div>
+          <div v-if="C.pauta" class="tu-kpi" :class="{ completo: C.pauta.esperados && C.pauta.feitos === C.pauta.esperados }">
+            <b>{{ C.pauta.feitos }}<small>/{{ C.pauta.esperados }}</small></b><span>pauta marcada</span>
+            <i><em :style="{ width: pct(C.pauta) + '%' }"></em></i></div>
+          <div v-if="C.renovacao" class="tu-kpi" :class="{ completo: C.renovacao.esperados && C.renovacao.feitos === C.renovacao.esperados }">
+            <b>{{ C.renovacao.feitos }}<small>/{{ C.renovacao.esperados }}</small></b><span>renovaram</span>
+            <i><em :style="{ width: pct(C.renovacao) + '%' }"></em></i></div>
+          <div class="tu-kpi"><b>{{ C.fichas }}<small>/{{ C.total }}</small></b><span>fichas entregues</span></div>
+        </div>
+
+        <!-- Problemas nos dados desta turma (Qualidade dos Dados) -->
+        <section v-if="t.problemas.length" class="tu-card tu-problemas">
+          <div class="tu-problemas-titulo">⚠ Problemas nos dados desta turma
+            <a href="/app/qualidade-dados" class="tu-small">ver todos em Qualidade dos Dados</a></div>
+          <div v-for="p in t.problemas" :key="p.chave" class="tu-problema">
+            <div>
+              <b>{{ p.titulo }}</b> <span class="tu-muted tu-small">{{ p.descricao }}</span>
+              <ul><li v-for="r in p.registos" :key="r.name">{{ r.texto }}</li></ul>
+            </div>
+            <button v-if="p.rotulo" class="tu-btn" @click="corrigir(p)">{{ p.rotulo }}</button>
+          </div>
+        </section>
+
+        <!-- Catecúmenos -->
+        <section class="tu-card">
+          <div class="tu-barra">
+            <input class="tu-search tu-search-pequena" v-model="buscaT" placeholder="Procurar na turma…">
+            <span class="tu-espaco"></span>
+            <button class="tu-btn tu-btn-primario" @click="adicionar" :disabled="T.status !== 'Activo'"
+                    :title="T.status !== 'Activo' ? 'Turma encerrada' : 'Acrescentar catecúmenos sem turma'">＋ Acrescentar</button>
+          </div>
+
+          <div v-if="marcadas.length" class="tu-barra tu-barra-massa">
+            <b>{{ marcadas.length }} seleccionado(s)</b>
+            <select v-if="!t.sem_pauta" class="tu-select" @change="emMassa('pre_avaliacao', $event)">
+              <option value="__">Pauta…</option><option value="Transita">Transita</option>
+              <option value="Permanece">Permanece</option><option value="">(limpar)</option>
+            </select>
+            <select class="tu-select" @change="emMassa('estado', $event)">
+              <option value="__">Estado…</option><option v-for="e in ESTADOS" :key="e" :value="e">{{ e }}</option>
+            </select>
+            <select v-if="!t.sem_pauta" class="tu-select" @change="emMassa('renovacao', $event)">
+              <option value="__">Renovação…</option><option value="Sim">Sim</option><option value="Isento">Isento</option>
+              <option value="Não">Não</option><option value="">(limpar)</option>
+            </select>
+            <button class="tu-btn" @click="moverMarcadas">↔ Mover para…</button>
+            <button class="tu-btn tu-btn-perigo" @click="sairMarcadas">⎋ Saiu…</button>
+            <button class="tu-link" @click="marcadas = []">limpar selecção</button>
+          </div>
+
+          <div v-if="!activas.length" class="tu-vazio">Nenhum catecúmeno{{ buscaT ? ' com esta procura' : '' }}.</div>
+          <table v-else class="tu-tabela">
+            <thead><tr>
+              <th class="tu-c-check"><input type="checkbox" :checked="todasMarcadas" @change="marcarTodas($event.target.checked)"></th>
+              <th>Catecúmeno</th><th>Encarregado</th><th>Estado</th>
+              <th v-if="!t.sem_pauta">Pauta</th><th v-if="!t.sem_pauta">Renovação</th>
+              <th title="Faltas">Faltas</th><th title="Ficha entregue">Ficha</th><th></th>
+            </tr></thead>
+            <tbody>
+              <tr v-for="(r, i) in activas" :key="r.name" :class="{ marcada: marcadas.includes(r.name) }">
+                <td class="tu-c-check"><input type="checkbox" :value="r.name" v-model="marcadas"></td>
+                <td class="tu-c-nome" data-rotulo="">
+                  <span class="tu-n">{{ i + 1 }}.</span>
+                  <a v-if="r.existe" :href="'/app/catecumeno/' + encodeURIComponent(r.catecumeno)">{{ r.catecumeno }}</a>
+                  <span v-else class="tu-aviso" title="Este nome já não existe como catecúmeno (ver problemas acima)">{{ r.catecumeno }} ⚠</span>
+                  <div class="tu-small tu-muted">
+                    {{ r.idade ? r.idade + ' anos' : '' }}{{ r.sexo ? ' · ' + (r.sexo === 'Masculino' ? 'M' : 'F') : '' }}
+                    <span v-if="sacs(r)" :title="'Sacramentos: ' + sacs(r)"> · ✝ {{ sacs(r) }}</span>
+                    <span v-if="r.transita_automatico" class="tu-marca aviso" title="Desceu de fase por não ter recebido o sacramento: transita automaticamente">auto</span>
+                  </div>
+                  <div v-if="r.observacoes" class="tu-small tu-obs-linha" :title="r.observacoes">💬 {{ r.observacoes }}</div>
+                </td>
+                <td data-rotulo="Encarregado">
+                  <div>{{ r.encarregado || '—' }}</div>
+                  <div class="tu-small" v-html="r.contacto ? tel(r.contacto) : '<span class=tu-aviso>sem contacto</span>'"></div>
+                </td>
+                <td data-rotulo="Estado">
+                  <select class="tu-select tu-select-celula" :class="'e-' + (r.estado || '').toLowerCase()" :value="r.estado"
+                          @change="mudar(r, 'estado', $event.target.value)">
+                    <option v-for="e in ESTADOS" :key="e" :value="e">{{ e }}</option>
+                  </select>
+                </td>
+                <td v-if="!t.sem_pauta" data-rotulo="Pauta">
+                  <select class="tu-select tu-select-celula" :class="'p-' + (r.pre_avaliacao || 'vazio').toLowerCase()" :value="r.pre_avaliacao || ''"
+                          @change="mudarPauta(r, $event)" :title="motivo(r)">
+                    <option v-for="p in PAUTA" :key="p" :value="p">{{ p || '—' }}</option>
+                  </select>
+                  <div v-if="motivo(r)" class="tu-small tu-muted tu-motivo" :title="motivo(r)">{{ motivo(r) }}</div>
+                </td>
+                <td v-if="!t.sem_pauta" data-rotulo="Renovação">
+                  <select class="tu-select tu-select-celula" :class="'r-' + (r.renovacao || 'vazio').toLowerCase()" :value="r.renovacao || ''"
+                          @change="mudar(r, 'renovacao', $event.target.value)">
+                    <option v-for="p in RENOV" :key="p" :value="p">{{ p || '—' }}</option>
+                  </select>
+                  <div v-if="r.renovacao === 'Sim'" class="tu-small tu-muted">{{ dinheiro(r.valor_renovacao) }}{{ r.renovacao_coordenacao ? ' · coord.' : '' }}</div>
+                </td>
+                <td data-rotulo="Faltas">
+                  <input class="tu-num" type="number" min="0" :value="r.nr_de_faltas || 0"
+                         @change="mudar(r, 'nr_de_faltas', parseInt($event.target.value || 0, 10))">
+                </td>
+                <td data-rotulo="Ficha">
+                  <input type="checkbox" :checked="!!r.ficha_de_catecumeno" @change="mudar(r, 'ficha_de_catecumeno', $event.target.checked ? 1 : 0)">
+                </td>
+                <td class="tu-c-accoes"><button class="tu-link" @click="editarLinha(r)" title="Todos os campos">✎</button></td>
+              </tr>
+            </tbody>
+          </table>
+
+          <div v-if="historico.length" class="tu-historico">
+            <button class="tu-link" @click="verHistorico = !verHistorico">
+              {{ verHistorico ? '▾' : '▸' }} Histórico: {{ historico.length }} que saíram ou terminaram
+            </button>
+            <ul v-if="verHistorico">
+              <li v-for="r in historico" :key="r.name">
+                <a v-if="r.existe" :href="'/app/catecumeno/' + encodeURIComponent(r.catecumeno)">{{ r.catecumeno }}</a>
+                <span v-else>{{ r.catecumeno }}</span>
+                <span class="tu-marca off">{{ r.status || r.estado }}</span>
+                <span v-if="r.pre_avaliacao" class="tu-small tu-muted">pauta: {{ r.pre_avaliacao }}</span>
+                <button class="tu-link" @click="editarLinha(r)">✎</button>
+              </li>
+            </ul>
+          </div>
+        </section>
+      </template>
+    </main>
+  </div>
+</div>`,
+
+    setup() {
+      const lista = ref({});
+      const ano = ref('');
+      const aCarregar = ref(false);
+      const busca = ref('');
+      const filtroEstado = ref('Activo');
+      const filtroFase = ref('');
+      const filtroLocal = ref('');
+      const fechados = ref([]);
+      const sel = ref('');
+      const t = ref(null);
+      const buscaT = ref('');
+      const marcadas = ref([]);
+      const verHistorico = ref(false);
+
+      // ── Lista ──
+      function carregarLista(mudouAno) {
+        aCarregar.value = true;
+        return frappe.call({ method: API + 'get_lista', args: { ano: ano.value || null } })
+          .then((r) => {
+            lista.value = r.message || {};
+            ano.value = lista.value.ano;
+            if (mudouAno && sel.value && !(lista.value.turmas || []).some((x) => x.name === sel.value)) fechar();
+          })
+          .always(() => { aCarregar.value = false; });
+      }
+      function recarregar() {
+        carregarLista();
+        if (sel.value) carregarTurma(sel.value);
+      }
+
+      const fases = computed(() => [...new Set((lista.value.turmas || []).map((x) => x.fase).filter(Boolean))]);
+      const locais = computed(() => [...new Set((lista.value.turmas || []).map((x) => x.local).filter(Boolean))].sort());
+      const bateTurma = (x) => cq.contem([x.name, x.fase, x.catequista, x.catequista_adj, x.local, x.dia], busca.value);
+      const achados = (x) => {
+        if (!busca.value.trim() || bateTurma(x)) return [];
+        return (x.nomes || []).filter((n) => cq.contem(n, busca.value)).slice(0, 3).map((n) => n[0]);
+      };
+      const turmasVis = computed(() => (lista.value.turmas || []).filter((x) =>
+        (!filtroEstado.value || x.status === filtroEstado.value || (filtroEstado.value === 'Inactivo' && x.status !== 'Activo'))
+        && (!filtroFase.value || x.fase === filtroFase.value)
+        && (!filtroLocal.value || x.local === filtroLocal.value)
+        && (bateTurma(x) || achados(x).length)));
+      const grupos = computed(() => {
+        const m = [];
+        turmasVis.value.forEach((x) => {
+          let g = m.find((y) => y.fase === x.fase);
+          if (!g) m.push(g = { fase: x.fase, turmas: [] });
+          g.turmas.push(x);
+        });
+        return m;
+      });
+      const somaCatecumenos = computed(() => turmasVis.value.reduce((s, x) => s + (x.total || 0), 0));
+      const alternarGrupo = (f) => {
+        fechados.value = fechados.value.includes(f) ? fechados.value.filter((x) => x !== f) : fechados.value.concat(f);
+      };
+      // "2026 3º Ano de Crisma T1" → "3º Ano de Crisma T1" (o ano já está no filtro)
+      const curto = (x) => String(x.name).replace(new RegExp('^' + String(lista.value.ano || '') + '\\s+'), '');
+
+      // ── Turma ──
+      function carregarTurma(nome) {
+        return frappe.call({ method: API + 'get_turma', args: { nome } }).then((r) => {
+          if (sel.value === nome) t.value = r.message;
+        });
+      }
+      function abrir(nome, semHistorico) {
+        if (!nome) return;
+        if (sel.value !== nome) {
+          sel.value = nome;
+          t.value = null;
+          marcadas.value = [];
+          buscaT.value = '';
+          verHistorico.value = false;
+        }
+        // Abrir por aqui volta a desviar o formulário nativo desta turma para a página
+        if (sessionStorage.getItem('cq-turma-nativo') === nome) sessionStorage.removeItem('cq-turma-nativo');
+        const url = '/app/turmas/' + encodeURIComponent(nome);
+        if (!semHistorico && window.location.pathname !== url) window.history.replaceState(null, null, url);
+        carregarTurma(nome);
+        if (frappe.utils.is_xs() || frappe.utils.is_sm()) window.scrollTo(0, 0);
+      }
+      function fechar() {
+        sel.value = '';
+        t.value = null;
+        marcadas.value = [];
+        window.history.replaceState(null, null, '/app/turmas');
+      }
+      // /app/turmas/<turma>: abre essa turma (ao entrar na página ou ao voltar a ela)
+      function seguirRota(voltou) {
+        const rota = frappe.get_route() || [];
+        const nome = rota.slice(1).join('/');
+        // voltou do formulário nativo: os links para esta turma voltam a abrir a página
+        if (nome && sessionStorage.getItem('cq-turma-nativo') === nome) sessionStorage.removeItem('cq-turma-nativo');
+        if (voltou) carregarLista();
+        if (nome && nome !== sel.value) abrir(nome, true);
+        else if (nome && voltou) carregarTurma(nome);
+      }
+
+      const T = computed(() => (t.value && t.value.turma) || {});
+      const C = computed(() => (t.value && t.value.contagens) || {});
+      const bateLinha = (r) => cq.contem([r.catecumeno, r.encarregado, r.contacto, r.padrinhos], buscaT.value);
+      const activas = computed(() => ((t.value && t.value.linhas) || []).filter((r) => r.activa && bateLinha(r)));
+      const historico = computed(() => ((t.value && t.value.linhas) || []).filter((r) => !r.activa && bateLinha(r)));
+      const todasMarcadas = computed(() => activas.value.length > 0 && activas.value.every((r) => marcadas.value.includes(r.name)));
+      const marcarTodas = (sim) => { marcadas.value = sim ? activas.value.map((r) => r.name) : []; };
+      const idadeTipica = computed(() => {
+        const idades = activas.value.map((r) => r.idade).filter((x) => x > 0).sort((a, b) => a - b);
+        return idades.length ? idades[Math.floor(idades.length / 2)] : null;
+      });
+
+      // ── Gravar ──
+      function guardar(alteracoes, msg) {
+        return frappe.call({ method: API + 'guardar_linhas', args: { turma: sel.value, alteracoes }, freeze: false })
+          .then((r) => {
+            t.value = r.message;
+            frappe.show_alert({ message: msg || __('Guardado'), indicator: 'green' }, 2);
+            actualizarNaLista();
+          })
+          .fail(() => carregarTurma(sel.value));
+      }
+      // os números da turma na lista da esquerda
+      function actualizarNaLista() {
+        const x = (lista.value.turmas || []).find((y) => y.name === sel.value);
+        if (!x || !t.value) return;
+        Object.assign(x, t.value.contagens, { status: t.value.turma.status, catequista: t.value.turma.catequista,
+          catequista_adj: t.value.turma.catequista_adj, dia: t.value.turma.dia, hora: t.value.turma.hora,
+          local: t.value.turma.local, problemas: t.value.problemas.reduce((s, p) => s + p.registos.length, 0) });
+      }
+      function mudar(r, campo, valor) {
+        r[campo] = valor;
+        guardar({ [r.name]: { [campo]: valor } });
+      }
+      // Permanece / Desistente: pede o motivo (opcional)
+      function pedirMotivo(valor, actual) {
+        return new Promise((ok, cancelar) => {
+          if (!['Permanece', 'Desistente'].includes(valor)) return ok(null);
+          const d = new frappe.ui.Dialog({
+            title: valor === 'Permanece' ? __('Porque permanece?') : __('Porque desistiu?'),
+            fields: [{ fieldname: 'motivo', fieldtype: 'Small Text', label: __('Motivo (opcional)'), default: actual || '' }],
+            primary_action_label: __('Guardar'),
+            primary_action(v) { d.hide(); ok(v.motivo || ''); },
+          });
+          d.onhide = () => cancelar();
+          d.show();
+        });
+      }
+      const campoMotivo = (valor) => (valor === 'Permanece' ? 'motivo_permanencia' : 'motivo_desistencia');
+      function mudarPauta(r, ev) {
+        const valor = ev.target.value;
+        pedirMotivo(valor, r[campoMotivo(valor)]).then((motivo) => {
+          const alt = { pre_avaliacao: valor };
+          if (motivo !== null) alt[campoMotivo(valor)] = motivo;
+          Object.assign(r, alt);
+          guardar({ [r.name]: alt });
+        }).catch(() => { ev.target.value = r.pre_avaliacao || ''; });
+      }
+      function emMassa(campo, ev) {
+        const valor = ev.target.value;
+        ev.target.value = '__';
+        if (valor === '__' || !marcadas.value.length) return;
+        const fazer = (motivo) => {
+          const alt = {};
+          marcadas.value.forEach((n) => {
+            alt[n] = { [campo]: valor };
+            if (motivo) alt[n][campoMotivo(valor)] = motivo;
+          });
+          guardar(alt, __('{0} linha(s) alteradas', [marcadas.value.length])).then(() => { marcadas.value = []; });
+        };
+        if (campo === 'pre_avaliacao') pedirMotivo(valor).then(fazer).catch(() => {});
+        else fazer(null);
+      }
+
+      function editarLinha(r) {
+        const d = new frappe.ui.Dialog({
+          title: r.catecumeno,
+          size: 'large',
+          fields: [
+            { fieldtype: 'Section Break', label: __('Na turma') },
+            { fieldname: 'estado', fieldtype: 'Select', label: __('Estado'), options: ESTADOS.join('\n'), default: r.estado },
+            { fieldname: 'nr_de_faltas', fieldtype: 'Int', label: __('Nº de faltas'), default: r.nr_de_faltas || 0 },
+            { fieldtype: 'Column Break' },
+            { fieldname: 'pre_avaliacao', fieldtype: 'Select', label: __('Pauta'), options: PAUTA.join('\n'),
+              default: r.pre_avaliacao || '', hidden: t.value.sem_pauta ? 1 : 0 },
+            { fieldname: 'motivo_permanencia', fieldtype: 'Small Text', label: __('Motivo de permanência'),
+              default: r.motivo_permanencia || '', depends_on: "eval:doc.pre_avaliacao=='Permanece'" },
+            { fieldname: 'motivo_desistencia', fieldtype: 'Small Text', label: __('Motivo de desistência'),
+              default: r.motivo_desistencia || '', depends_on: "eval:doc.pre_avaliacao=='Desistente'" },
+            { fieldtype: 'Section Break' },
+            { fieldname: 'observacoes', fieldtype: 'Small Text', label: __('Observações'), default: r.observacoes || '' },
+            { fieldtype: 'Section Break', label: __('Renovação'), hidden: t.value.sem_pauta ? 1 : 0 },
+            { fieldname: 'renovacao', fieldtype: 'Select', label: __('Renovação'), options: RENOV.join('\n'), default: r.renovacao || '' },
+            { fieldname: 'renovacao_coordenacao', fieldtype: 'Check', label: __('Recebido pela coordenação'), default: r.renovacao_coordenacao || 0 },
+            { fieldtype: 'Column Break' },
+            { fieldname: 'valor_renovacao', fieldtype: 'Currency', label: __('Valor'), default: r.valor_renovacao || 0,
+              description: __('Vazio: o valor padrão das definições.') },
+            { fieldname: 'data_renovacao', fieldtype: 'Date', label: __('Data'), default: r.data_renovacao || '' },
+            { fieldtype: 'Section Break', label: __('Ficha e contactos (também ficam no catecúmeno)') },
+            { fieldname: 'ficha_de_catecumeno', fieldtype: 'Check', label: __('Ficha entregue'), default: r.ficha_de_catecumeno || 0 },
+            { fieldname: 'encarregado', fieldtype: 'Data', label: __('Encarregado'), default: r.encarregado || '' },
+            { fieldname: 'contacto', fieldtype: 'Data', label: __('Contacto'), default: r.contacto || '' },
+            { fieldtype: 'Column Break' },
+            { fieldname: 'padrinhos', fieldtype: 'Data', label: __('Padrinhos'), default: r.padrinhos || '' },
+            { fieldname: 'contacto_padrinhos', fieldtype: 'Data', label: __('Contacto dos padrinhos'), default: r.contacto_padrinhos || '' },
+          ],
+          primary_action_label: __('Guardar'),
+          primary_action(v) {
+            const alt = {};
+            Object.keys(v).forEach((k) => {
+              const antes = r[k] == null ? '' : r[k];
+              const depois = v[k] == null ? '' : v[k];
+              if (String(antes) !== String(depois)) alt[k] = v[k];
+            });
+            d.hide();
+            if (Object.keys(alt).length) guardar({ [r.name]: alt });
+          },
+        });
+        d.show();
+      }
+
+      // ── Turma: editar / nova / formulário ──
+      const camposTurma = (v) => [
+        { fieldname: 'dia', fieldtype: 'Select', label: __('Dia'), reqd: 1,
+          options: [''].concat((lista.value.opcoes || {}).dia || []).join('\n'), default: v.dia || '' },
+        { fieldname: 'hora', fieldtype: 'Select', label: __('Hora'),
+          options: [''].concat((lista.value.opcoes || {}).hora || []).join('\n'), default: v.hora || '' },
+        { fieldname: 'local', fieldtype: 'Data', label: __('Local'), default: v.local || '' },
+        { fieldtype: 'Column Break' },
+        { fieldname: 'catequista', fieldtype: 'Link', options: 'Catequista', label: __('Catequista'), default: v.catequista || '' },
+        { fieldname: 'catequista_adj', fieldtype: 'Link', options: 'Catequista', label: __('Catequista adjunto'), default: v.catequista_adj || '' },
+        { fieldtype: 'Section Break' },
+        { fieldname: 'observacoes', fieldtype: 'Small Text', label: __('Observações'), default: v.observacoes || '' },
+      ];
+      function editarTurma() {
+        const v = T.value;
+        const activos = C.value.total || 0;
+        const d = new frappe.ui.Dialog({
+          title: v.name,
+          fields: camposTurma(v).concat([
+            { fieldname: 'status', fieldtype: 'Select', label: __('Estado da turma'), options: 'Activo\nInactivo', default: v.status,
+              description: activos ? __('Encerrar com {0} catecúmeno(s) activos deixa-os presos numa turma encerrada — normalmente isso faz-se pelo Apuramento.', [activos]) : '' },
+          ]),
+          primary_action_label: __('Guardar'),
+          primary_action(valores) {
+            const gravar = () => frappe.call({ method: API + 'guardar_turma', args: { turma: v.name, valores } })
+              .then((r) => { d.hide(); t.value = r.message; actualizarNaLista(); frappe.show_alert({ message: __('Turma guardada'), indicator: 'green' }); });
+            if (valores.status !== 'Activo' && v.status === 'Activo' && activos) {
+              frappe.confirm(__('A turma tem {0} catecúmeno(s) activos. Encerrar mesmo assim?', [activos]), gravar);
+            } else gravar();
+          },
+        });
+        d.show();
+      }
+      function novaTurma() {
+        const d = new frappe.ui.Dialog({
+          title: __('Nova turma'),
+          fields: [
+            { fieldname: 'ano_lectivo', fieldtype: 'Link', options: 'Ano Lectivo', label: __('Ano'), reqd: 1, default: ano.value },
+            { fieldname: 'fase', fieldtype: 'Link', options: 'Fase', label: __('Fase'), reqd: 1, default: filtroFase.value || '' },
+            { fieldtype: 'Section Break' },
+          ].concat(camposTurma({})),
+          primary_action_label: __('Criar'),
+          primary_action(valores) {
+            frappe.call({ method: API + 'criar_turma', args: { valores }, freeze: true }).then((r) => {
+              d.hide();
+              frappe.show_alert({ message: __('Turma {0} criada', [r.message]), indicator: 'green' });
+              if (valores.ano_lectivo !== ano.value) ano.value = valores.ano_lectivo;
+              filtroEstado.value = 'Activo';
+              carregarLista().then(() => abrir(r.message));
+            });
+          },
+        });
+        d.show();
+      }
+      function formulario() {
+        // o formulário nativo desta turma não é desviado para aqui (ver catequese_nav.js)
+        sessionStorage.setItem('cq-turma-nativo', sel.value);
+        frappe.set_route('Form', 'Turma', sel.value);
+      }
+
+      // ── Movimentos ──
+      function adicionar() {
+        const escolhidos = [];
+        const d = new frappe.ui.Dialog({
+          title: __('Acrescentar a {0}', [sel.value]),
+          fields: [
+            { fieldtype: 'HTML', options: `<p class="text-muted small">${__('Só aparecem catecúmenos sem turma activa (os da fase desta turma primeiro). Quem já está noutra turma muda-se com "Mover" nessa turma.')}</p>` },
+            { fieldname: 'catecumeno', fieldtype: 'Link', options: 'Catecumeno', label: __('Catecúmeno'),
+              get_query: () => ({
+                query: 'portal.catequese.queries.catecumenos_livres',
+                filters: { excluir: ((t.value && t.value.linhas) || []).map((r) => r.catecumeno).concat(escolhidos), fase: T.value.fase || '' },
+              }),
+              change() {
+                const n = d.get_value('catecumeno');
+                if (n && !escolhidos.includes(n)) { escolhidos.push(n); desenhar(); }
+                if (n) setTimeout(() => d.set_value('catecumeno', ''), 0);
+              } },
+            { fieldname: 'escolhidos', fieldtype: 'HTML' },
+          ],
+          primary_action_label: __('Acrescentar'),
+          primary_action() {
+            if (!escolhidos.length) return frappe.show_alert({ message: __('Escolha pelo menos um catecúmeno.'), indicator: 'orange' });
+            frappe.call({ method: API + 'adicionar', args: { turma: sel.value, catecumenos: escolhidos }, freeze: true })
+              .then((r) => {
+                d.hide();
+                t.value = r.message;
+                actualizarNaLista();
+                frappe.show_alert({ message: __('{0} acrescentado(s)', [escolhidos.length]), indicator: 'green' });
+              });
+          },
+        });
+        function desenhar() {
+          const w = d.fields_dict.escolhidos.$wrapper;
+          w.html(escolhidos.length
+            ? escolhidos.map((n, i) => `<span class="tu-chip">${cq.esc(n)} <a data-i="${i}" title="Tirar">×</a></span>`).join(' ')
+            : `<span class="text-muted small">${__('Nenhum escolhido ainda.')}</span>`);
+          w.find('a[data-i]').on('click', (e) => { escolhidos.splice(+e.currentTarget.dataset.i, 1); desenhar(); });
+        }
+        d.show();
+        desenhar();
+      }
+      const linhasMarcadas = () => ((t.value && t.value.linhas) || []).filter((r) => marcadas.value.includes(r.name));
+      function moverMarcadas() {
+        const nomes = linhasMarcadas().map((r) => r.catecumeno);
+        const d = new frappe.ui.Dialog({
+          title: __('Mover {0} catecúmeno(s)', [nomes.length]),
+          fields: [
+            { fieldname: 'nova_turma', fieldtype: 'Link', options: 'Turma', label: __('Para a turma'), reqd: 1,
+              get_query: () => ({ filters: { name: ['!=', sel.value], status: 'Activo' } }) },
+            { fieldtype: 'HTML', options: `<p class="text-muted small">${nomes.map((n) => cq.esc(n)).join(', ')}<br>${__('Levam os dados deste ano (pauta, renovação, faltas, observações…).')}</p>` },
+          ],
+          primary_action_label: __('Mover'),
+          primary_action(v) {
+            frappe.call({ method: API + 'mover', args: { turma: sel.value, catecumenos: JSON.stringify(nomes), nova_turma: v.nova_turma },
+              freeze: true, freeze_message: __('A mover...') }).then((r) => {
+              d.hide();
+              t.value = r.message.turma;
+              marcadas.value = [];
+              frappe.show_alert({ message: __('{0} movido(s) para {1}', [nomes.length, v.nova_turma]), indicator: 'green' });
+              carregarLista();
+            });
+          },
+        });
+        d.show();
+      }
+      function sairMarcadas() {
+        const ls = linhasMarcadas();
+        const d = new frappe.ui.Dialog({
+          title: __('Saíram da turma ({0})', [ls.length]),
+          fields: [
+            { fieldname: 'como', fieldtype: 'Select', label: __('Como'), reqd: 1, default: 'Desistente',
+              options: [
+                { value: 'Desistente', label: __('Desistiu / deixou de vir (fica Inactivo)') },
+                { value: 'Transferido', label: __('Mudou de paróquia (Transferido)') },
+                { value: 'Engano', label: __('Não devia estar nesta lista (volta a ficar à espera de turma)') },
+              ] },
+            { fieldname: 'motivo', fieldtype: 'Small Text', label: __('Motivo / nota (opcional)'), depends_on: "eval:doc.como!='Engano'" },
+            { fieldtype: 'HTML', options: `<p class="text-muted small">${ls.map((r) => cq.esc(r.catecumeno)).join(', ')}</p>` },
+          ],
+          primary_action_label: __('Confirmar'),
+          primary_action(v) {
+            frappe.call({ method: API + 'saiu', args: { turma: sel.value, linhas: ls.map((r) => r.name), como: v.como, motivo: v.motivo },
+              freeze: true }).then((r) => {
+              d.hide();
+              t.value = r.message;
+              marcadas.value = [];
+              actualizarNaLista();
+              frappe.show_alert({ message: __('Actualizado'), indicator: 'green' });
+            });
+          },
+        });
+        d.show();
+      }
+
+      // ── Problemas (correcções da Qualidade dos Dados) ──
+      function corrigir(p) {
+        frappe.confirm(__('{0}: aplicar a {1} registo(s)?', [p.rotulo, p.registos.length]), () => {
+          frappe.call({ method: 'portal.catequese.page.qualidade_dados.qualidade_dados.corrigir',
+            args: { chave: p.chave, nomes: JSON.stringify(p.registos.map((r) => r.name)) }, freeze: true })
+            .then(() => { frappe.show_alert({ message: __('Corrigido'), indicator: 'green' }); carregarTurma(sel.value).then(actualizarNaLista); });
+        });
+      }
+
+      // ── Imprimir (lista simples da turma, uma página) ──
+      function imprimir() {
+        const v = T.value;
+        const e = cq.esc;
+        const linhas = activas.value.map((r, i) => `<tr><td>${i + 1}</td><td>${e(r.catecumeno)}</td><td>${r.idade || ''}</td>
+          <td>${e(r.encarregado || '')}</td><td>${e(r.contacto || '')}</td><td></td></tr>`).join('');
+        const w = window.open('', '_blank');
+        if (!w) return frappe.msgprint(__('O browser bloqueou a janela de impressão.'));
+        w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${e(v.name)}</title>
+          <style>body{font-family:Arial,sans-serif;font-size:12px;margin:24px}h1{font-size:18px;margin:0 0 4px}
+          p{margin:0 0 12px;color:#444}table{width:100%;border-collapse:collapse}th,td{border:1px solid #999;padding:5px 6px;text-align:left}
+          th{background:#eee}td:first-child,th:first-child{width:28px;text-align:right}td:last-child{width:120px}</style></head><body>
+          <h1>${e(v.name)}</h1>
+          <p>${e([v.catequista, v.catequista_adj].filter(Boolean).join(' & '))} · ${e([v.dia, v.hora, v.local].filter(Boolean).join(' · '))}</p>
+          <table><thead><tr><th>Nº</th><th>Catecúmeno</th><th>Idade</th><th>Encarregado</th><th>Contacto</th><th>Notas</th></tr></thead>
+          <tbody>${linhas}</tbody></table>
+          <script>window.onload=function(){window.print()}<\/script></body></html>`);
+        w.document.close();
+      }
+
+      // ── Ajudas ──
+      const tel = (n) => cq.telefone(n);
+      const pct = (x) => (x && x.esperados ? Math.round((100 * x.feitos) / x.esperados) : 0);
+      const motivo = (r) => (r.pre_avaliacao === 'Permanece' ? r.motivo_permanencia
+        : r.pre_avaliacao === 'Desistente' ? r.motivo_desistencia : '') || '';
+      const sacs = (r) => [r.baptismo && 'B', r.eucaristia && 'E', r.crisma && 'C'].filter(Boolean).join(' ');
+      const dinheiro = (v) => (v ? format_currency(v) : '');
+
+      onMounted(() => carregarLista());
+
+      return {
+        lista, ano, aCarregar, busca, filtroEstado, filtroFase, filtroLocal, fechados, sel, t, buscaT, marcadas, verHistorico,
+        PAUTA, RENOV, ESTADOS, fases, locais, turmasVis, grupos, somaCatecumenos, achados, alternarGrupo, curto,
+        T, C, activas, historico, todasMarcadas, marcarTodas, idadeTipica,
+        carregarLista, recarregar, abrir, fechar, seguirRota, mudar, mudarPauta, emMassa, editarLinha,
+        editarTurma, novaTurma, formulario, adicionar, moverMarcadas, sairMarcadas, corrigir, imprimir,
+        tel, pct, motivo, sacs, dinheiro,
+      };
+    },
+  });
+}

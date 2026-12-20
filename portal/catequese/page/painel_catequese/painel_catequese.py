@@ -43,6 +43,10 @@ PAGINAS = {
         "icone": "📅", "grupo": "Ano lectivo", "ordem": 1,
         "descricao": "Lista de verificação para encerrar o ano e preparar o seguinte.",
     },
+    "turmas": {
+        "icone": "🏫", "grupo": "Ano lectivo", "ordem": 0,
+        "descricao": "Todas as turmas do ano: catecúmenos, pauta, renovações, mover, acrescentar e criar turmas.",
+    },
     "pauta": {
         "icone": "📝", "grupo": "Ano lectivo", "ordem": 3,
         "descricao": "Transita, Permanece ou Desistente: o que cada catequista já marcou e as turmas que faltam.",

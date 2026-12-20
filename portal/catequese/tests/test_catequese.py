@@ -1948,3 +1948,78 @@ class TestOrganizador(BaseCatequese):
         corrigir("plano_externas_por_classificar", json.dumps([act.name]))
         self.assertEqual(frappe.db.get_value("Actividade do Plano", act.name, ["organizador", "a_confirmar"]),
                          ("Zona V", 1))
+
+
+# ── Página Turmas ─────────────────────────────────────────────────────────────
+
+class TestPaginaTurmas(BaseCatequese):
+    API = "portal.catequese.page.turmas.turmas"
+
+    def linha(self, turma_nome, cat):
+        return frappe.db.get_value("Turma Catecumenos", {"parent": turma_nome, "catecumeno": cat}, "name")
+
+    def test_lista_e_turma(self):
+        from portal.catequese.page.turmas.turmas import get_lista, get_turma
+
+        c1, c2 = catecumeno("_Teste PT Um"), catecumeno("_Teste PT Dois")
+        t = turma(FASE_A, [c1, c2])
+        frappe.db.set_value("Turma Catecumenos", self.linha(t.name, c1.name), "pre_avaliacao", "Transita")
+
+        x = next(x for x in get_lista(ANO)["turmas"] if x["name"] == t.name)
+        self.assertEqual((x["total"], x["pauta"]), (2, {"feitos": 1, "esperados": 2}))
+        self.assertIn([c1.name, c1.encarregado], x["nomes"])
+
+        d = get_turma(t.name)
+        self.assertEqual({l["catecumeno"] for l in d["linhas"]}, {c1.name, c2.name})
+        self.assertEqual(d["contagens"]["pauta"], {"feitos": 1, "esperados": 2})
+
+    def test_guardar_linhas_segue_as_regras_da_turma(self):
+        from portal.catequese.page.turmas.turmas import guardar_linhas
+
+        c = catecumeno("_Teste PT Guardar")
+        t = turma(FASE_A, [c])
+        n = self.linha(t.name, c.name)
+        frappe.db.set_value("Turma Catecumenos", n, "estado", "Pendente")
+
+        d = guardar_linhas(t.name, json.dumps({n: {"pre_avaliacao": "Transita", "renovacao": "Isento",
+                                                   "encarregado": "Novo Encarregado"}}))
+        l = next(l for l in d["linhas"] if l["name"] == n)
+        self.assertEqual((l["pre_avaliacao"], l["estado"], l["renovacao"]), ("Transita", "Activo", "Isento"))
+        self.assertTrue(l["data_renovacao"])                     # preenchida como no formulário
+        self.assertEqual(frappe.db.get_value("Catecumeno", c.name, "encarregado"), "Novo Encarregado")
+
+    def test_acrescentar_so_quem_nao_tem_turma(self):
+        from portal.catequese.page.turmas.turmas import adicionar
+
+        livre, ocupado = catecumeno("_Teste PT Livre", status="Pendente"), catecumeno("_Teste PT Ocupado")
+        turma(FASE_B, [ocupado])
+        t = turma(FASE_A)
+
+        self.assertRaises(frappe.ValidationError, adicionar, t.name, json.dumps([ocupado.name]))
+        adicionar(t.name, json.dumps([livre.name]))
+        self.assertIn(livre.name, nomes_na_turma(t.name))
+        self.assertEqual(frappe.db.get_value("Catecumeno", livre.name, ["turma", "status"]), (t.name, "Activo"))
+
+    def test_saiu(self):
+        from portal.catequese.page.turmas.turmas import saiu
+
+        des, engano = catecumeno("_Teste PT Desistiu"), catecumeno("_Teste PT Engano")
+        t = turma(FASE_A, [des, engano])
+
+        saiu(t.name, json.dumps([self.linha(t.name, des.name)]), "Desistente", "Mudou de horário")
+        l = frappe.db.get_value("Turma Catecumenos", self.linha(t.name, des.name),
+                                ["estado", "pre_avaliacao", "motivo_desistencia"], as_dict=True)
+        self.assertEqual((l.estado, l.pre_avaliacao, l.motivo_desistencia), ("Inativo", "Desistente", "Mudou de horário"))
+        self.assertEqual(frappe.db.get_value("Catecumeno", des.name, "status"), "Inactivo")
+
+        saiu(t.name, json.dumps([self.linha(t.name, engano.name)]), "Engano")
+        self.assertNotIn(engano.name, nomes_na_turma(t.name))
+        self.assertEqual(frappe.db.get_value("Catecumeno", engano.name, ["turma", "status"]), (None, "Pendente"))
+
+    def test_criar_e_editar_turma(self):
+        from portal.catequese.page.turmas.turmas import criar_turma, guardar_turma
+
+        nome = criar_turma(json.dumps({"ano_lectivo": ANO, "fase": FASE_B, "dia": "Sabado", "local": "Sala 3"}))
+        self.assertEqual(frappe.db.get_value("Turma", nome, ["fase", "status", "local"]), (FASE_B, "Activo", "Sala 3"))
+        d = guardar_turma(nome, json.dumps({"hora": "9:30", "local": "Sala 4"}))
+        self.assertEqual((d["turma"]["hora"], d["turma"]["local"]), ("9:30", "Sala 4"))

@@ -1,0 +1,374 @@
+"""
+Página Turmas (coordenação): navegar pelas turmas de um ano e gerir cada uma num só ecrã,
+em vez do formulário nativo.
+
+Tudo o que muda passa pelas mesmas regras do formulário e das outras páginas:
+- linhas da lista: grava-se a Turma (validate → valor/data da renovação, motivos da pauta,
+  sincronização com o Catecúmeno);
+- mudar de turma: mover_catecumenos_em_massa (a linha leva os dados do ano);
+- acrescentar: só catecúmenos sem turma activa (como no formulário);
+- problemas da turma: as verificações e correcções da página Qualidade dos Dados.
+
+As contagens da pauta e das renovações seguem as regras das páginas Pauta e Renovações.
+"""
+
+import frappe
+from frappe import _
+from frappe.utils import cint
+
+from portal.catequese.queries import turma_activa_de
+from portal.catequese.renovacao import RENOVADO
+from portal.catequese.turma import adicionar_a_turma, mover_catecumenos_em_massa
+from portal.catequese.utils import ano_actual
+
+FORA = ("Inactivo", "Inativo", "Transferido", "Crismado")
+RESULTADOS = ("Transita", "Permanece", "Desistente")
+
+# Campos da linha que a página pode alterar
+CAMPOS_LINHA = (
+    "estado", "pre_avaliacao", "motivo_permanencia", "motivo_desistencia", "nr_de_faltas", "observacoes",
+    "renovacao", "valor_renovacao", "data_renovacao", "renovacao_coordenacao",
+    "ficha_de_catecumeno", "padrinhos", "contacto_padrinhos", "encarregado", "contacto",
+)
+# Campos da turma que a página pode alterar (e com que se cria uma turma)
+CAMPOS_TURMA = ("dia", "hora", "local", "catequista", "catequista_adj", "observacoes", "status")
+
+# Verificações da Qualidade dos Dados que dizem respeito a uma turma:
+# chave → (turmas a que o registo pertence, texto a mostrar)
+PROBLEMAS = {
+    "cat_fora_da_lista": (lambda r: [r.turma], lambda r: r.name),
+    "cat_nome_antigo_na_turma": (lambda r: [r.turma],
+                                 lambda r: f"{r.nome_antigo} → {r.sugestao or _('sem sugestão')}"),
+    "cat_saiu_mas_na_turma": (lambda r: [r.turma], lambda r: f"{r.catecumeno} ({r.estado_catecumeno})"),
+    "cat_turma_divergente": (lambda r: [r.turma_real],
+                             lambda r: f"{r.name} ({_('registo')}: {r.turma or _('sem turma')})"),
+    "cat_fase_divergente": (lambda r: [r.turma], lambda r: f"{r.name} ({_('fase')} {r.fase or '—'})"),
+    "cat_varias_turmas": (lambda r: (r.turmas or "").split(", "), lambda r: f"{r.name} ({r.turmas})"),
+}
+
+
+def _assert_coordenador():
+    if frappe.session.user == "Guest":
+        frappe.throw(_("Não autenticado"), frappe.AuthenticationError)
+    if not set(frappe.get_roles()) & {"System Manager", "Coordenador Catequese"}:
+        frappe.throw(_("Sem permissão"), frappe.PermissionError)
+
+
+def _activa(l):
+    """A linha conta como catecúmeno da turma (não saiu, não terminou)."""
+    return (l.get("estado") or "") != "Inativo" and (l.get("status") or "") not in FORA
+
+
+def _contagens(linhas, sem_pauta):
+    """Números da turma. Pauta e renovação com as regras das páginas Pauta e Renovações
+    (`sem_pauta`: fase do Crisma — não tem pauta nem renovação)."""
+    activas = [l for l in linhas if _activa(l)]
+    c = {
+        "activos": sum(1 for l in activas if (l.get("estado") or "Activo") != "Pendente"),
+        "pendentes": sum(1 for l in activas if l.get("estado") == "Pendente"),
+        "masculino": sum(1 for l in activas if l.get("sexo") == "Masculino"),
+        "feminino": sum(1 for l in activas if l.get("sexo") == "Feminino"),
+        "fichas": sum(1 for l in activas if cint(l.get("ficha_de_catecumeno"))),
+        "total": len(activas),
+        "pauta": None,
+        "renovacao": None,
+    }
+    if not sem_pauta:
+        esperados = avaliados = 0
+        for l in linhas:
+            resultado = l.get("pre_avaliacao") if l.get("pre_avaliacao") in RESULTADOS else ""
+            if resultado or _activa(l):
+                esperados += 1
+                avaliados += 1 if resultado else 0
+        c["pauta"] = {"feitos": avaliados, "esperados": esperados}
+
+        esperados = renovados = 0
+        for l in linhas:
+            if l.get("status") == "Crismado":
+                continue
+            renovou = l.get("renovacao") in RENOVADO
+            if renovou or (_activa(l) and l.get("pre_avaliacao") != "Desistente"):
+                esperados += 1
+                renovados += 1 if renovou else 0
+        c["renovacao"] = {"feitos": renovados, "esperados": esperados}
+    return c
+
+
+def _fases_sem_pauta():
+    return set(frappe.get_all("Fase", filters={"fase_de_sacramento": 1, "sacramento": "Crisma"}, pluck="name"))
+
+
+def _problemas(turma=None):
+    """{turma: [{chave, titulo, descricao, rotulo, registos: [{name, texto}]}]} (só uma turma, se indicada)."""
+    from portal.catequese.page.qualidade_dados.qualidade_dados import VERIFICACOES
+
+    out = {}
+    for chave, (turmas_de, texto) in PROBLEMAS.items():
+        v = VERIFICACOES.get(chave)
+        if not v:
+            continue
+        for r in v["fn"]():
+            for t in turmas_de(r):
+                if not t or (turma and t != turma):
+                    continue
+                grupos = out.setdefault(t, {})
+                g = grupos.get(chave)
+                if not g:
+                    corr = v.get("correccao") or {}
+                    g = grupos[chave] = {
+                        "chave": chave, "titulo": v["titulo"], "descricao": v["descricao"],
+                        "rotulo": corr.get("rotulo") if corr.get("accao") else None, "registos": [],
+                    }
+                g["registos"].append({"name": r.name, "texto": texto(r)})
+    return {t: list(g.values()) for t, g in out.items()}
+
+
+def _opcoes(doctype, campo):
+    df = frappe.get_meta(doctype).get_field(campo)
+    return [o for o in (df.options or "").split("\n") if o] if df else []
+
+
+# ── Lista ─────────────────────────────────────────────────────────────────────
+
+@frappe.whitelist()
+def get_lista(ano=None):
+    _assert_coordenador()
+    ano = ano or ano_actual()
+    sem_pauta = _fases_sem_pauta()
+
+    turmas = frappe.get_all("Turma", filters={"ano_lectivo": ano},
+                            fields=["name", "fase", "status", "catequista", "catequista_adj", "contacto",
+                                    "contacto_adj", "dia", "hora", "local"],
+                            order_by="name asc", limit_page_length=0)
+    linhas = frappe.db.sql("""
+        SELECT tc.parent AS turma, tc.catecumeno, tc.estado, tc.pre_avaliacao, tc.renovacao, tc.sexo,
+               tc.ficha_de_catecumeno, tc.encarregado, c.status
+        FROM `tabTurma Catecumenos` tc
+        JOIN `tabTurma` t ON t.name = tc.parent AND t.ano_lectivo = %s
+        LEFT JOIN `tabCatecumeno` c ON c.name = tc.catecumeno
+        WHERE tc.parenttype = 'Turma' AND tc.parentfield = 'lista_catecumenos' AND IFNULL(tc.catecumeno, '') != ''
+        ORDER BY tc.catecumeno
+    """, ano, as_dict=True)
+    por_turma = {}
+    for l in linhas:
+        por_turma.setdefault(l.turma, []).append(l)
+
+    nomes_t = {t.name for t in turmas}
+    problemas = {t: sum(len(g["registos"]) for g in gs) for t, gs in _problemas().items() if t in nomes_t}
+    ordem = dict(frappe.get_all("Fase", fields=["name", "ordem"], as_list=True))
+
+    for t in turmas:
+        ls = por_turma.get(t.name, [])
+        t.update(_contagens(ls, t.fase in sem_pauta))
+        t.problemas = problemas.get(t.name, 0)
+        t.ordem = ordem.get(t.fase) or 999
+        # para a procura por catecúmeno (ou encarregado) na lista de turmas
+        t.nomes = [[l.catecumeno, l.encarregado or ""] for l in ls if _activa(l)]
+
+    turmas.sort(key=lambda t: (t.ordem, t.fase or "", t.name))
+    return {
+        "ano": ano,
+        "ano_actual": ano_actual(),
+        "anos": frappe.get_all("Ano Lectivo", pluck="name", order_by="name desc"),
+        "turmas": turmas,
+        "opcoes": {"dia": _opcoes("Turma", "dia"), "hora": _opcoes("Turma", "hora")},
+    }
+
+
+# ── Uma turma ─────────────────────────────────────────────────────────────────
+
+@frappe.whitelist()
+def get_turma(nome):
+    _assert_coordenador()
+    doc = frappe.get_doc("Turma", nome)
+    doc.check_permission("read")
+    return _turma(doc)
+
+
+def _turma(doc):
+    nomes = [r.catecumeno for r in doc.lista_catecumenos if r.catecumeno]
+    info = {c.name: c for c in frappe.get_all(
+        "Catecumeno", filters={"name": ["in", nomes or [""]]},
+        fields=["name", "status", "turma", "baptismo", "eucaristia", "crisma"], limit_page_length=0)}
+
+    linhas = []
+    for r in doc.lista_catecumenos:
+        l = {f: r.get(f) for f in CAMPOS_LINHA}
+        c = info.get(r.catecumeno) or {}
+        l.update({
+            "name": r.name, "idx": r.idx, "catecumeno": r.catecumeno, "idade": r.idade, "sexo": r.sexo,
+            "data_de_nascimento": r.data_de_nascimento, "transita_automatico": r.get("transita_automatico"),
+            "status": c.get("status") or "", "existe": bool(c), "turma_do_registo": c.get("turma") or "",
+            "baptismo": c.get("baptismo"), "eucaristia": c.get("eucaristia"), "crisma": c.get("crisma"),
+        })
+        l["activa"] = _activa(l)
+        linhas.append(l)
+    linhas.sort(key=lambda l: (l["catecumeno"] or "").lower())
+
+    fase = frappe.db.get_value("Fase", doc.fase, ["fase_de_sacramento", "sacramento", "fase_seguinte_transita",
+                                                  "fase_seguinte_permanece"], as_dict=True) or {}
+    sem_pauta = bool(fase.get("fase_de_sacramento") and fase.get("sacramento") == "Crisma")
+    apuramento = frappe.db.sql("""
+        SELECT ap.name FROM `tabApuramento Turmas Table` apt
+        JOIN `tabApuramento de Turmas` ap ON ap.name = apt.parent
+        WHERE ap.docstatus = 1 AND apt.incluir = 1 AND apt.turma = %s LIMIT 1""", doc.name)
+
+    return {
+        "turma": {f: doc.get(f) for f in (
+            "name", "ano_lectivo", "fase", "status", "catecismo", "dia", "hora", "local", "catequista",
+            "catequista_adj", "contacto", "contacto_adj", "observacoes", "modified")},
+        "fase": fase,
+        "sem_pauta": sem_pauta,
+        "apuramento": apuramento[0][0] if apuramento else None,
+        "contagens": _contagens(linhas, sem_pauta),
+        "linhas": linhas,
+        "problemas": _problemas(doc.name).get(doc.name, []),
+    }
+
+
+@frappe.whitelist()
+def guardar_linhas(turma, alteracoes):
+    """alteracoes: {nome_da_linha: {campo: valor}}. Grava a turma inteira (mesmas regras do formulário)."""
+    _assert_coordenador()
+    alteracoes = frappe.parse_json(alteracoes) or {}
+    doc = frappe.get_doc("Turma", turma)
+    doc.check_permission("write")
+    linhas = {r.name: r for r in doc.lista_catecumenos}
+    for nome, valores in alteracoes.items():
+        r = linhas.get(nome)
+        if not r:
+            frappe.throw(_("A lista da turma mudou entretanto. Recarregue a página."))
+        for campo, valor in (valores or {}).items():
+            if campo in CAMPOS_LINHA:
+                r.set(campo, valor)
+        if (valores or {}).get("pre_avaliacao") == "Transita":
+            r.estado = "Activo"   # como no formulário: quem transita está activo
+    doc.save()
+    return _turma(doc)
+
+
+def _catequistas(doc):
+    a, b = doc.get("catequista"), doc.get("catequista_adj")
+    doc.catequistas = f"{a} & {b}" if a and b else (a or b or "")
+
+
+@frappe.whitelist()
+def guardar_turma(turma, valores):
+    _assert_coordenador()
+    valores = frappe.parse_json(valores) or {}
+    doc = frappe.get_doc("Turma", turma)
+    doc.check_permission("write")
+    for campo in CAMPOS_TURMA:
+        if campo in valores:
+            doc.set(campo, valores.get(campo) or None)
+    _catequistas(doc)
+    doc.save()
+    return _turma(doc)
+
+
+@frappe.whitelist()
+def criar_turma(valores):
+    _assert_coordenador()
+    valores = frappe.parse_json(valores) or {}
+    if not valores.get("ano_lectivo") or not valores.get("fase"):
+        frappe.throw(_("Indique o ano e a fase."))
+    doc = frappe.new_doc("Turma")
+    doc.ano_lectivo = valores["ano_lectivo"]
+    doc.fase = valores["fase"]
+    for campo in CAMPOS_TURMA:
+        if valores.get(campo):
+            doc.set(campo, valores[campo])
+    doc.status = "Activo"
+    _catequistas(doc)
+    doc.insert()
+    return doc.name
+
+
+# ── Movimentos ────────────────────────────────────────────────────────────────
+
+@frappe.whitelist()
+def adicionar(turma, catecumenos):
+    """Acrescenta catecúmenos sem turma activa (os outros mudam pela Troca de Turma / Mover)."""
+    _assert_coordenador()
+    catecumenos = [c for c in (frappe.parse_json(catecumenos) or []) if c]
+    doc = frappe.get_doc("Turma", turma)
+    doc.check_permission("write")
+    if doc.status != "Activo":
+        frappe.throw(_("A turma está encerrada."))
+
+    ja = {r.catecumeno for r in doc.lista_catecumenos}
+    docs, recusados = [], []
+    for nome in catecumenos:
+        if nome in ja:
+            continue
+        status = frappe.db.get_value("Catecumeno", nome, "status")
+        outra = turma_activa_de(nome, excepto=turma)
+        if status not in ("Activo", "Pendente") or outra:
+            recusados.append(f"{nome} ({outra or status or _('não existe')})")
+            continue
+        docs.append(frappe.get_doc("Catecumeno", nome))
+    if recusados:
+        frappe.throw(_("Estes já têm turma activa ou não estão activos: {0}. Para mudar de turma use "
+                       "\"Mover\" na turma onde estão.").format(", ".join(recusados)))
+    if docs:
+        adicionar_a_turma(turma, docs)
+        for c in docs:
+            frappe.db.set_value("Catecumeno", c.name, {"turma": doc.name, "fase": doc.fase, "status": "Activo"})
+    return _turma(frappe.get_doc("Turma", turma))
+
+
+@frappe.whitelist()
+def mover(turma, catecumenos, nova_turma):
+    _assert_coordenador()
+    frappe.get_doc("Turma", turma).check_permission("write")
+    destino = frappe.get_doc("Turma", nova_turma)
+    destino.check_permission("write")
+    if destino.status != "Activo":
+        frappe.throw(_("A turma de destino está encerrada."))
+    r = mover_catecumenos_em_massa(catecumenos, turma, nova_turma)
+    return {"resultado": r, "turma": _turma(frappe.get_doc("Turma", turma))}
+
+
+@frappe.whitelist()
+def saiu(turma, linhas, como, motivo=None):
+    """Catecúmenos que saem da turma:
+    - Desistente: pauta Desistente, Inativo na lista e catecúmeno Inactivo (como no apuramento);
+    - Transferido: mudou de paróquia — Inativo na lista e catecúmeno Transferido;
+    - Engano: não devia estar na lista — a linha sai e o catecúmeno fica à espera de turma (Pendente)."""
+    _assert_coordenador()
+    if como not in ("Desistente", "Transferido", "Engano"):
+        frappe.throw(_("Escolha como saiu."))
+    linhas = set(frappe.parse_json(linhas) or [])
+    doc = frappe.get_doc("Turma", turma)
+    doc.check_permission("write")
+
+    afectados = []
+    ficam = []
+    for r in doc.lista_catecumenos:
+        if r.name not in linhas:
+            ficam.append(r)
+            continue
+        afectados.append(r.catecumeno)
+        if como == "Engano":
+            continue   # a linha sai da lista
+        ficam.append(r)
+        r.estado = "Inativo"
+        if como == "Desistente":
+            r.pre_avaliacao = "Desistente"
+            r.motivo_desistencia = motivo or r.motivo_desistencia
+        elif motivo:
+            r.observacoes = ((r.observacoes + "\n") if r.observacoes else "") + _("Transferido: {0}").format(motivo)
+    doc.lista_catecumenos = ficam
+    for i, r in enumerate(doc.lista_catecumenos, 1):
+        r.idx = i
+    doc.save()
+
+    for nome in afectados:
+        if not nome or not frappe.db.exists("Catecumeno", nome):
+            continue
+        if como == "Engano":
+            if frappe.db.get_value("Catecumeno", nome, "turma") == doc.name:
+                frappe.db.set_value("Catecumeno", nome, {"turma": None, "status": "Pendente"})
+        else:
+            frappe.db.set_value("Catecumeno", nome, "status", "Inactivo" if como == "Desistente" else "Transferido")
+    return _turma(doc)

@@ -62,13 +62,35 @@
     frappe.set_route(PAINEL);
   }, true);
 
-  $(document).on('page-change', () => { if (!workspacePainel()) tentar(8); });
-  $(() => {
+  // Coordenação: abrir uma Turma (lista, links, pesquisa) abre a página Turmas nessa turma.
+  // O botão "↗ Formulário" da página marca a turma em sessionStorage para abrir o formulário nativo.
+  // Turmas novas (new-turma-…) e os catequistas continuam no formulário.
+  function turmaNaPagina() {
+    const route = (frappe.get_route && frappe.get_route()) || [];
+    if (route[0] !== 'Form' || route[1] !== 'Turma' || !route[2]) return false;
+    const nome = route.slice(2).join('/');
+    if (/^new-turma/i.test(nome)) return false;
+    const roles = frappe.user_roles || [];
+    if (!roles.includes('System Manager') && !roles.includes('Coordenador Catequese')) return false;
+    if (!(frappe.boot.catequese && (frappe.boot.catequese.paginas || []).includes('turmas'))) return false;
+    if (sessionStorage.getItem('cq-turma-nativo') === nome) return false;
+    window.history.replaceState(null, null, '/app/turmas/' + encodeURIComponent(nome));
+    frappe.router.route();
+    return true;
+  }
+
+  function aoMudar() {
+    if (turmaNaPagina()) return;
     if (!workspacePainel()) tentar(8);
+  }
+
+  $(document).on('page-change', aoMudar);
+  $(() => {
+    aoMudar();
     // De um workspace para outro o Frappe fica na mesma página ("Workspaces") e não dispara
     // o page-change; o "change" do router dispara em todas as mudanças de rota
     if (frappe.router && typeof frappe.router.on === 'function') {
-      frappe.router.on('change', () => setTimeout(workspacePainel, 0));
+      frappe.router.on('change', () => setTimeout(() => { if (!turmaNaPagina()) workspacePainel(); }, 0));
     }
   });
 })();
