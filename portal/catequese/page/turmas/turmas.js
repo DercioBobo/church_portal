@@ -180,6 +180,7 @@ function createTurmasApp() {
                 <option v-for="x in pd.turmas" :key="x.name" :value="x.name">{{ x.name }} ({{ projeccao(x) }}){{ catequistas(x) ? ' — ' + catequistas(x) : '' }}</option>
               </select>
               <button class="tu-btn tu-btn-primario" @click="alocarLista(pd.pendentes.filter((r) => marcadasP.includes(r.name)))">✓ Alocar seleccionados</button>
+              <button class="tu-btn" @click="mudarEstadoP(pd.pendentes.filter((r) => marcadasP.includes(r.name)))">Estado / obs…</button>
               <button class="tu-link" @click="marcadasP = []">limpar</button>
             </template>
           </div>
@@ -219,6 +220,7 @@ function createTurmasApp() {
                       · {{ r.status }} · desde {{ data(r.creation) }}
                     </div>
                     <div v-if="r.turma_encerrada" class="tu-small tu-aviso">preso na turma encerrada {{ r.turma_encerrada }}</div>
+                    <div v-if="r.observacoes" class="tu-small tu-obs-linha" :title="r.observacoes">📝 {{ r.observacoes }}</div>
                   </td>
                   <td data-rotulo="Encarregado">
                     <div>{{ r.encarregado || '—' }}</div>
@@ -237,7 +239,10 @@ function createTurmasApp() {
                     <div v-if="escolha[r.name] && escolha[r.name] === r.sugestao" class="tu-small tu-muted">sugerida</div>
                     <div v-else-if="escolha[r.name] && faseDe(escolha[r.name]) !== r.fase" class="tu-small tu-aviso">outra fase: passa a {{ faseDe(escolha[r.name]) }}</div>
                   </td>
-                  <td class="tu-c-accoes"><button class="tu-btn" :disabled="!escolha[r.name]" @click="alocarLista([r])" title="Alocar já">✓</button></td>
+                  <td class="tu-c-accoes">
+                    <button class="tu-btn" :disabled="!escolha[r.name]" @click="alocarLista([r])" title="Alocar já">✓</button>
+                    <button class="tu-btn" @click="mudarEstadoP([r])" title="Desistiu, transferido, pendente… com observação">⋯</button>
+                  </td>
                 </tr>
               </tbody>
             </table>
@@ -550,6 +555,50 @@ function createTurmasApp() {
         if (alvo.length === 1) fazer();
         else frappe.confirm(__('Alocar {0} catecúmeno(s) em {1} turma(s)?', [alvo.length, nTurmas]), fazer);
       }
+      // Desistiu / transferido / pendente / activo, com observação que fica no registo do catecúmeno
+      function mudarEstadoP(ls) {
+        if (!ls.length) return;
+        const um = ls.length === 1 ? ls[0] : null;
+        const OPCOES = [
+          { value: 'Inactivo', label: __('Inactivo — desistiu / não vem mais') },
+          { value: 'Transferido', label: __('Transferido — mudou de paróquia') },
+          { value: 'Pendente', label: __('Pendente — falta algo (documentos, confirmação…)') },
+          { value: 'Activo', label: __('Activo') },
+        ];
+        const d = new frappe.ui.Dialog({
+          title: um ? um.name : __('{0} catecúmeno(s)', [ls.length]),
+          fields: [
+            { fieldname: 'estado', fieldtype: 'Select', label: __('Estado'), reqd: 1, options: OPCOES,
+              default: um ? um.status : 'Inactivo',
+              description: __('Inactivo e Transferido saem desta lista; Pendente e Activo continuam à espera de turma.') },
+            { fieldname: 'observacao', fieldtype: 'Small Text', label: __('Observação'),
+              description: __('Fica no início das Observações do catecúmeno, com a data. Obrigatória para Inactivo e Transferido.') },
+            ...(um && um.observacoes ? [{ fieldname: 'actuais', fieldtype: 'HTML',
+              options: `<div class="text-muted small" style="white-space:pre-line;max-height:140px;overflow:auto">
+                <b>${__('Observações actuais')}:</b>\n${cq.esc(um.observacoes)}</div>` }] : []),
+          ],
+          primary_action_label: __('Guardar'),
+          primary_action(v) {
+            const obs = (v.observacao || '').trim();
+            if (['Inactivo', 'Transferido'].includes(v.estado) && !obs) {
+              frappe.msgprint(__('Escreva o motivo.'));
+              return;
+            }
+            if (um && v.estado === um.status && !obs) { d.hide(); return; }
+            frappe.call({ method: API + 'mudar_estado', freeze: true,
+              args: { catecumenos: ls.map((r) => r.name), estado: v.estado, observacao: obs } })
+              .then((r) => {
+                d.hide();
+                frappe.show_alert({ message: __('{0} catecúmeno(s): {1}', [r.message.feitos, __(r.message.estado)]), indicator: 'green' });
+                marcadasP.value = marcadasP.value.filter((n) => !ls.some((x) => x.name === n));
+                carregarPendentes();
+                carregarLista();
+              });
+          },
+        });
+        d.show();
+      }
+
       const data = (x) => (x ? frappe.datetime.str_to_user(String(x).split(' ')[0]) : '—');
 
       const fases = computed(() => [...new Set((lista.value.turmas || []).map((x) => x.fase).filter(Boolean))]);
@@ -968,7 +1017,7 @@ function createTurmasApp() {
       }
 
       return {
-        vista, mudarVista, catequistas,
+        vista, mudarVista, catequistas, mudarEstadoP,
         gaveta, buscaGaveta, abrirGaveta, escolherNaGaveta, planas, vizinha,
         PEND, pd, escolha, marcadasP, buscaP, turmasDaFase, faseDe, projeccao, pendVis, gruposP, comEscolha,
         marcarGrupo, mudarEscolha, alocarLista, data,

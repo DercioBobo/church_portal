@@ -231,6 +231,12 @@
 .tu-marca-turma { display: inline-flex; flex-direction: column; border-radius: 8px; padding: 3px 8px; line-height: 16px; }
 .tu-marca-cat { font-weight: 500; font-size: 0.68rem; opacity: 0.85; }
 .tu-select-turma { min-width: 200px; }
+.tu-grupo-pend .tu-c-accoes { width: auto; white-space: nowrap; }
+.tu-grupo-pend .tu-c-accoes .tu-btn + .tu-btn { margin-left: 4px; }
+.tu-obs-linha {
+  color: var(--tu-muted); margin-top: 2px; max-width: 420px;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
 .tu-barra.tu-card { border-radius: 14px; }
 
 /* Vista cartões / tabela */

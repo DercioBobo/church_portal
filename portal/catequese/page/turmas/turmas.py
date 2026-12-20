@@ -16,7 +16,7 @@ import re
 
 import frappe
 from frappe import _
-from frappe.utils import cint
+from frappe.utils import cint, formatdate, nowdate, strip_html
 
 from portal.catequese.queries import turma_activa_de
 from portal.catequese.renovacao import RENOVADO
@@ -412,7 +412,7 @@ def get_pendentes(ano=None):
     minimo, ideal, maximo = (cint(x) for x in tamanhos_turma())
 
     pendentes = frappe.db.sql("""
-        SELECT c.name, c.fase, c.idade, c.sexo, c.encarregado, c.contacto, c.status, c.creation,
+        SELECT c.name, c.fase, c.idade, c.sexo, c.encarregado, c.contacto, c.status, c.creation, c.observacoes,
                IF(IFNULL(c.turma, '') = '', NULL, c.turma) AS turma_encerrada""" + _SEM_TURMA + """
         ORDER BY c.idade, c.name""", as_dict=True)
 
@@ -429,6 +429,7 @@ def get_pendentes(ano=None):
         por_fase.setdefault(t.fase, []).append(t.name)
 
     for p in pendentes:
+        p.observacoes = strip_html(p.observacoes or "").strip()
         opcoes = por_fase.get(p.fase) or []
         p.sugestao = min(opcoes, key=lambda n: (carga[n], n)) if opcoes else None
         if p.sugestao:
@@ -443,6 +444,40 @@ def get_pendentes(ano=None):
         "turmas": turmas,
         "tamanhos": {"minimo": minimo, "ideal": ideal, "maximo": maximo},
     }
+
+
+ESTADOS_PENDENTES = ("Activo", "Pendente", "Inactivo", "Transferido")
+
+
+@frappe.whitelist()
+def mudar_estado(catecumenos, estado, observacao=None):
+    """Muda o estado de quem está à espera de turma (ex.: desistiu → Inactivo; falta documentação →
+    Pendente). A observação fica no início das Observações do catecúmeno, com a data e a mudança,
+    e também na linha do tempo do registo. Tudo ou nada."""
+    _assert_coordenador()
+    nomes = [n for n in (frappe.parse_json(catecumenos) or []) if n]
+    if not nomes:
+        frappe.throw(_("Escolha pelo menos um catecúmeno."))
+    if estado not in ESTADOS_PENDENTES:
+        frappe.throw(_("Estado inválido: {0}").format(estado))
+    observacao = (observacao or "").strip()
+    if estado in ("Inactivo", "Transferido") and not observacao:
+        frappe.throw(_("Escreva o motivo (fica nas observações do catecúmeno)."))
+
+    for nome in nomes:
+        doc = frappe.get_doc("Catecumeno", nome)
+        doc.check_permission("write")
+        antes = doc.status
+        nota = "[{0}] {1}".format(formatdate(nowdate()), _("Estado: {0} → {1}").format(antes, estado)
+                                   if antes != estado else _("Observação"))
+        if observacao:
+            nota += ". " + observacao
+        doc.status = estado
+        doc.observacoes = f"{nota}\n\n{doc.observacoes}" if doc.observacoes else nota
+        doc.flags.ignore_mandatory = True   # registos antigos com campos em falta não devem impedir isto
+        doc.save()
+        doc.add_comment("Comment", nota)
+    return {"feitos": len(nomes), "estado": estado}
 
 
 @frappe.whitelist()
