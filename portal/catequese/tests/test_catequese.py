@@ -2094,6 +2094,28 @@ class TestPaginaTurmasPendentes(BaseCatequese):
         self.assertRaises(frappe.ValidationError, alocar, json.dumps({preso.name: nova.name, ocupado.name: nova.name}))
         frappe.db.rollback()
 
+    def test_mudar_estado_com_observacao(self):
+        from portal.catequese.page.turmas.turmas import get_pendentes, mudar_estado
+
+        a = catecumeno("_Teste PP Desistiu", status="Pendente", fase=FASE_A)
+        b = catecumeno("_Teste PP Falta Doc", fase=FASE_A)
+
+        # Inactivo sem motivo: recusa
+        self.assertRaises(frappe.ValidationError, mudar_estado, json.dumps([a.name]), "Inactivo", "")
+        self.assertRaises(frappe.ValidationError, mudar_estado, json.dumps([a.name]), "Crismado", "x")
+
+        mudar_estado(json.dumps([a.name]), "Inactivo", "Mudou de horário, já não vem")
+        status, obs = frappe.db.get_value("Catecumeno", a.name, ["status", "observacoes"])
+        self.assertEqual(status, "Inactivo")
+        self.assertIn("Pendente → Inactivo", obs)
+        self.assertIn("Mudou de horário", obs)
+
+        mudar_estado(json.dumps([b.name]), "Pendente", "Falta a cédula")
+        nomes = {p.name: p for p in get_pendentes(ANO)["pendentes"]}
+        self.assertNotIn(a.name, nomes)                       # saiu da lista
+        self.assertEqual(nomes[b.name].status, "Pendente")    # continua à espera
+        self.assertIn("Falta a cédula", nomes[b.name].observacoes)
+
 class TestPaginaApuramento(BaseCatequese):
     def _pauta(self, origem, resultados):
         for nome, res in resultados.items():
