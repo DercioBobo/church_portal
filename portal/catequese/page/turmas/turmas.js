@@ -51,7 +51,7 @@ function createTurmasApp() {
       <select class="tu-select" v-model="ano" @change="carregarLista(true)" title="Ano lectivo">
         <option v-for="a in lista.anos || []" :key="a" :value="a">{{ a }}</option>
       </select>
-      <button class="tu-btn tu-btn-primario" @click="novaTurma">＋ Nova turma</button>
+      <button class="tu-btn tu-btn-primario" @click="novaTurma()">＋ Nova turma</button>
       <button class="tu-btn" @click="recarregar" :disabled="aCarregar" title="Recarregar">↻</button>
     </div>
   </div>
@@ -76,6 +76,15 @@ function createTurmasApp() {
         </div>
         <div class="tu-small tu-muted">{{ turmasVis.length }} turma(s) · {{ somaCatecumenos }} catecúmenos</div>
       </div>
+
+      <button v-if="lista.turmas" class="tu-item tu-item-pendentes" :class="{ activo: sel === PEND, vazio: !lista.pendentes }"
+              @click="abrir(PEND)">
+        <div class="tu-item-topo">
+          <b>📥 À espera de turma</b>
+          <span class="tu-item-n" :class="{ aviso: lista.pendentes }">{{ lista.pendentes || 0 }}</span>
+        </div>
+        <div class="tu-item-sub">{{ lista.pendentes ? 'Sem turma (ou numa turma encerrada): alocar' : 'Ninguém à espera' }}</div>
+      </button>
 
       <div v-if="aCarregar && !lista.turmas" class="tu-loading"><div class="tu-spinner"></div></div>
       <div v-else-if="!turmasVis.length" class="tu-vazio">Nenhuma turma com estes filtros.</div>
@@ -112,6 +121,102 @@ function createTurmasApp() {
     <!-- ── Turma escolhida ── -->
     <main class="tu-detalhe">
       <div v-if="!sel" class="tu-vazio tu-vazio-grande">← Escolha uma turma.</div>
+
+      <!-- ── À espera de turma ── -->
+      <template v-else-if="sel === PEND">
+        <button class="tu-voltar" @click="fechar">← Turmas</button>
+        <section class="tu-card tu-cabecalho">
+          <div class="tu-cab-topo">
+            <div>
+              <h2>📥 À espera de turma</h2>
+              <p class="tu-muted">Catecúmenos Activos ou Pendentes sem turma (ou presos numa turma encerrada).
+                A turma sugerida é a da sua fase em {{ ano }} com menos catecúmenos.
+                <template v-if="pd && pd.tamanhos.ideal"> Tamanho ideal {{ pd.tamanhos.ideal }}, máximo {{ pd.tamanhos.maximo }}.</template></p>
+            </div>
+            <div class="tu-cab-accoes">
+              <button class="tu-btn tu-btn-primario" @click="alocarLista(pendVis)" :disabled="!comEscolha(pendVis).length">
+                ✓ Alocar todos com turma ({{ comEscolha(pendVis).length }})</button>
+            </div>
+          </div>
+        </section>
+
+        <div v-if="!pd" class="tu-loading"><div class="tu-spinner"></div></div>
+        <section v-else-if="!pd.pendentes.length" class="tu-card"><div class="tu-vazio">🎉 Ninguém à espera de turma.</div></section>
+        <template v-else>
+          <div class="tu-barra tu-card">
+            <input class="tu-search tu-search-pequena" v-model="buscaP" placeholder="Procurar nome, encarregado, fase…">
+            <span class="tu-espaco"></span>
+            <template v-if="marcadasP.length">
+              <b>{{ marcadasP.length }} seleccionado(s)</b>
+              <select class="tu-select" @change="mudarEscolha($event)">
+                <option value="__">Pôr na turma…</option>
+                <option v-for="x in pd.turmas" :key="x.name" :value="x.name">{{ x.name }} ({{ projeccao(x) }})</option>
+              </select>
+              <button class="tu-btn tu-btn-primario" @click="alocarLista(pd.pendentes.filter((r) => marcadasP.includes(r.name)))">✓ Alocar seleccionados</button>
+              <button class="tu-link" @click="marcadasP = []">limpar</button>
+            </template>
+          </div>
+
+          <section v-for="g in gruposP" :key="g.fase" class="tu-card tu-grupo-pend">
+            <div class="tu-grupo-pend-topo">
+              <div>
+                <b>{{ g.fase || 'Sem fase' }}</b> <span class="tu-muted tu-small">{{ g.linhas.length }} à espera</span>
+                <div class="tu-turmas-fase">
+                  <span v-for="x in turmasDaFase(g.fase)" :key="x.name" class="tu-marca"
+                        :class="{ erro: pd.tamanhos.maximo && projeccao(x) > pd.tamanhos.maximo, ok: projeccao(x) <= (pd.tamanhos.ideal || 999) }"
+                        :title="x.total + ' agora → ' + projeccao(x) + ' com as escolhas desta página'">
+                    {{ curto(x) }} · {{ x.total }}<template v-if="projeccao(x) !== x.total"> → {{ projeccao(x) }}</template></span>
+                  <span v-if="g.fase && !turmasDaFase(g.fase).length" class="tu-aviso tu-small">Não há turma activa desta fase em {{ ano }}.</span>
+                  <span v-if="!g.fase" class="tu-muted tu-small">Sem fase no registo: escolha a turma à mão (a fase passa a ser a da turma).</span>
+                </div>
+              </div>
+              <div class="tu-cab-accoes">
+                <button v-if="g.fase" class="tu-btn" @click="novaTurma(g.fase, true)">＋ Nova turma</button>
+                <button class="tu-btn" @click="alocarLista(g.linhas)" :disabled="!comEscolha(g.linhas).length">✓ Alocar estes ({{ comEscolha(g.linhas).length }})</button>
+              </div>
+            </div>
+            <table class="tu-tabela">
+              <thead><tr>
+                <th class="tu-c-check"><input type="checkbox" :checked="g.linhas.every((r) => marcadasP.includes(r.name))"
+                       @change="marcarGrupo(g, $event.target.checked)"></th>
+                <th>Catecúmeno</th><th>Encarregado</th><th>Turma</th><th></th>
+              </tr></thead>
+              <tbody>
+                <tr v-for="r in g.linhas" :key="r.name" :class="{ marcada: marcadasP.includes(r.name) }">
+                  <td class="tu-c-check"><input type="checkbox" :value="r.name" v-model="marcadasP"></td>
+                  <td class="tu-c-nome" data-rotulo="">
+                    <a :href="'/app/catecumeno/' + encodeURIComponent(r.name)">{{ r.name }}</a>
+                    <div class="tu-small tu-muted">
+                      {{ r.idade ? r.idade + ' anos' : 'idade?' }}{{ r.sexo ? ' · ' + (r.sexo === 'Masculino' ? 'M' : 'F') : '' }}
+                      · {{ r.status }} · desde {{ data(r.creation) }}
+                    </div>
+                    <div v-if="r.turma_encerrada" class="tu-small tu-aviso">preso na turma encerrada {{ r.turma_encerrada }}</div>
+                  </td>
+                  <td data-rotulo="Encarregado">
+                    <div>{{ r.encarregado || '—' }}</div>
+                    <div class="tu-small" v-html="r.contacto ? tel(r.contacto) : '<span class=tu-aviso>sem contacto</span>'"></div>
+                  </td>
+                  <td data-rotulo="Turma">
+                    <select class="tu-select tu-select-celula tu-select-turma" v-model="escolha[r.name]">
+                      <option value="">— escolher —</option>
+                      <optgroup v-if="turmasDaFase(r.fase).length" :label="r.fase">
+                        <option v-for="x in turmasDaFase(r.fase)" :key="x.name" :value="x.name">{{ curto(x) }} ({{ projeccao(x) }})</option>
+                      </optgroup>
+                      <optgroup label="Outras fases">
+                        <option v-for="x in pd.turmas.filter((y) => y.fase !== r.fase)" :key="x.name" :value="x.name">{{ curto(x) }} ({{ projeccao(x) }})</option>
+                      </optgroup>
+                    </select>
+                    <div v-if="escolha[r.name] && escolha[r.name] === r.sugestao" class="tu-small tu-muted">sugerida</div>
+                    <div v-else-if="escolha[r.name] && faseDe(escolha[r.name]) !== r.fase" class="tu-small tu-aviso">outra fase: passa a {{ faseDe(escolha[r.name]) }}</div>
+                  </td>
+                  <td class="tu-c-accoes"><button class="tu-btn" :disabled="!escolha[r.name]" @click="alocarLista([r])" title="Alocar já">✓</button></td>
+                </tr>
+              </tbody>
+            </table>
+          </section>
+        </template>
+      </template>
+
       <div v-else-if="!t" class="tu-loading"><div class="tu-spinner"></div></div>
       <template v-else>
         <button class="tu-voltar" @click="fechar">← Turmas</button>
@@ -298,6 +403,12 @@ function createTurmasApp() {
       const buscaT = ref('');
       const marcadas = ref([]);
       const verHistorico = ref(false);
+      // À espera de turma
+      const PEND = '__pendentes__';
+      const pd = ref(null);          // get_pendentes
+      const escolha = ref({});       // catecúmeno → turma escolhida (começa na sugerida)
+      const marcadasP = ref([]);
+      const buscaP = ref('');
 
       // ── Lista ──
       function carregarLista(mudouAno) {
@@ -306,14 +417,71 @@ function createTurmasApp() {
           .then((r) => {
             lista.value = r.message || {};
             ano.value = lista.value.ano;
-            if (mudouAno && sel.value && !(lista.value.turmas || []).some((x) => x.name === sel.value)) fechar();
+            if (mudouAno && sel.value === PEND) carregarPendentes();
+            else if (mudouAno && sel.value && !(lista.value.turmas || []).some((x) => x.name === sel.value)) fechar();
           })
           .always(() => { aCarregar.value = false; });
       }
       function recarregar() {
         carregarLista();
-        if (sel.value) carregarTurma(sel.value);
+        if (sel.value === PEND) carregarPendentes();
+        else if (sel.value) carregarTurma(sel.value);
       }
+
+      // ── À espera de turma ──
+      function carregarPendentes() {
+        return frappe.call({ method: API + 'get_pendentes', args: { ano: ano.value || null } }).then((r) => {
+          pd.value = r.message;
+          // mantém as escolhas feitas à mão (se a turma ainda existir); os outros ficam com a sugerida
+          const validas = new Set(pd.value.turmas.map((x) => x.name));
+          const e = {};
+          pd.value.pendentes.forEach((p) => {
+            const antes = escolha.value[p.name];
+            e[p.name] = antes && validas.has(antes) ? antes : (p.sugestao || '');
+          });
+          escolha.value = e;
+          marcadasP.value = marcadasP.value.filter((n) => n in e);
+        });
+      }
+      const turmasDaFase = (f) => (f && pd.value ? pd.value.turmas.filter((x) => x.fase === f) : []);
+      const faseDe = (nome) => ((pd.value && pd.value.turmas.find((x) => x.name === nome)) || {}).fase;
+      // quantos ficam na turma com as escolhas desta página (antes de alocar)
+      const projeccao = (x) => x.total + Object.values(escolha.value).filter((n) => n === x.name).length;
+      const pendVis = computed(() => ((pd.value && pd.value.pendentes) || []).filter((r) =>
+        cq.contem([r.name, r.encarregado, r.contacto, r.fase, r.turma_encerrada], buscaP.value)));
+      const gruposP = computed(() => ((pd.value && pd.value.fases) || [])
+        .map((f) => ({ fase: f, linhas: pendVis.value.filter((r) => (r.fase || '') === f) }))
+        .filter((g) => g.linhas.length));
+      const comEscolha = (ls) => ls.filter((r) => escolha.value[r.name]);
+      function marcarGrupo(g, sim) {
+        const nomes = g.linhas.map((r) => r.name);
+        marcadasP.value = sim ? [...new Set(marcadasP.value.concat(nomes))] : marcadasP.value.filter((n) => !nomes.includes(n));
+      }
+      function mudarEscolha(ev) {
+        const v = ev.target.value;
+        ev.target.value = '__';
+        if (v === '__') return;
+        const e = Object.assign({}, escolha.value);
+        marcadasP.value.forEach((n) => { e[n] = v; });
+        escolha.value = e;
+      }
+      function alocarLista(ls) {
+        const alvo = comEscolha(ls);
+        if (!alvo.length) return;
+        const alocacoes = {};
+        alvo.forEach((r) => { alocacoes[r.name] = escolha.value[r.name]; });
+        const nTurmas = new Set(Object.values(alocacoes)).size;
+        const fazer = () => frappe.call({ method: API + 'alocar', args: { alocacoes }, freeze: true, freeze_message: __('A alocar...') })
+          .then((r) => {
+            frappe.show_alert({ message: __('{0} alocado(s) em {1} turma(s)', [r.message.alocados, r.message.turmas.length]), indicator: 'green' });
+            marcadasP.value = marcadasP.value.filter((n) => !(n in alocacoes));
+            carregarPendentes();
+            carregarLista();
+          });
+        if (alvo.length === 1) fazer();
+        else frappe.confirm(__('Alocar {0} catecúmeno(s) em {1} turma(s)?', [alvo.length, nTurmas]), fazer);
+      }
+      const data = (x) => (x ? frappe.datetime.str_to_user(String(x).split(' ')[0]) : '—');
 
       const fases = computed(() => [...new Set((lista.value.turmas || []).map((x) => x.fase).filter(Boolean))]);
       const locais = computed(() => [...new Set((lista.value.turmas || []).map((x) => x.local).filter(Boolean))].sort());
@@ -351,6 +519,17 @@ function createTurmasApp() {
       }
       function abrir(nome, semHistorico) {
         if (!nome) return;
+        if (nome === PEND) {
+          sel.value = PEND;
+          t.value = null;
+          marcadas.value = [];
+          if (!semHistorico && window.location.pathname !== '/app/turmas/pendentes') {
+            window.history.replaceState(null, null, '/app/turmas/pendentes');
+          }
+          carregarPendentes();
+          if (frappe.utils.is_xs() || frappe.utils.is_sm()) window.scrollTo(0, 0);
+          return;
+        }
         if (sel.value !== nome) {
           sel.value = nome;
           t.value = null;
@@ -378,6 +557,7 @@ function createTurmasApp() {
         // voltou do formulário nativo: os links para esta turma voltam a abrir a página
         if (nome && sessionStorage.getItem('cq-turma-nativo') === nome) sessionStorage.removeItem('cq-turma-nativo');
         if (voltou) carregarLista();
+        if (nome === 'pendentes') { abrir(PEND, true); return; }
         if (nome && nome !== sel.value) abrir(nome, true);
         else if (nome && voltou) carregarTurma(nome);
       }
@@ -518,12 +698,14 @@ function createTurmasApp() {
         });
         d.show();
       }
-      function novaTurma() {
+      // ficar: criada a partir de "À espera de turma" — fica-se lá (a turma nova aparece nas escolhas)
+      function novaTurma(faseInicial, ficar) {
         const d = new frappe.ui.Dialog({
           title: __('Nova turma'),
           fields: [
             { fieldname: 'ano_lectivo', fieldtype: 'Link', options: 'Ano Lectivo', label: __('Ano'), reqd: 1, default: ano.value },
-            { fieldname: 'fase', fieldtype: 'Link', options: 'Fase', label: __('Fase'), reqd: 1, default: filtroFase.value || '' },
+            { fieldname: 'fase', fieldtype: 'Link', options: 'Fase', label: __('Fase'), reqd: 1,
+              default: (typeof faseInicial === 'string' && faseInicial) || filtroFase.value || '' },
             { fieldtype: 'Section Break' },
           ].concat(camposTurma({})),
           primary_action_label: __('Criar'),
@@ -533,7 +715,12 @@ function createTurmasApp() {
               frappe.show_alert({ message: __('Turma {0} criada', [r.message]), indicator: 'green' });
               if (valores.ano_lectivo !== ano.value) ano.value = valores.ano_lectivo;
               filtroEstado.value = 'Activo';
-              carregarLista().then(() => abrir(r.message));
+              if (ficar === true) {
+                carregarLista();
+                carregarPendentes();
+              } else {
+                carregarLista().then(() => abrir(r.message));
+              }
             });
           },
         });
@@ -679,6 +866,8 @@ function createTurmasApp() {
       onMounted(() => carregarLista());
 
       return {
+        PEND, pd, escolha, marcadasP, buscaP, turmasDaFase, faseDe, projeccao, pendVis, gruposP, comEscolha,
+        marcarGrupo, mudarEscolha, alocarLista, data,
         lista, ano, aCarregar, busca, filtroEstado, filtroFase, filtroLocal, fechados, sel, t, buscaT, marcadas, verHistorico,
         PAUTA, RENOV, ESTADOS, fases, locais, turmasVis, grupos, somaCatecumenos, achados, alternarGrupo, curto,
         T, C, activas, historico, todasMarcadas, marcarTodas, idadeTipica,

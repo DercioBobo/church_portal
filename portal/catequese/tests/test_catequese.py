@@ -2054,3 +2054,42 @@ class TestPainelAtalhos(BaseCatequese):
         for dt in frappe.get_all("DocType", filters={"module": ["in", _modulos()], "istable": 0, "issingle": 0},
                                  pluck="name"):
             self.assertTrue(dt in atalhos or dt in OCULTOS, dt)
+
+class TestPaginaTurmasPendentes(BaseCatequese):
+    def test_sugere_a_turma_da_fase_com_menos_e_aloca(self):
+        from portal.catequese.page.turmas.turmas import alocar, get_pendentes
+
+        cheia = turma(FASE_A, [catecumeno(f"_Teste PP Ja {i}") for i in range(3)])
+        vazia = turma(FASE_A)
+        p1 = catecumeno("_Teste PP Espera 1", status="Pendente", fase=FASE_A)
+        p2 = catecumeno("_Teste PP Espera 2", status="Pendente", fase=FASE_A)
+        sem_fase = catecumeno("_Teste PP Sem Fase", status="Pendente")
+
+        d = get_pendentes(ANO)
+        sug = {p.name: p.sugestao for p in d["pendentes"]}
+        self.assertEqual(sug[p1.name], vazia.name)           # a que tem menos
+        self.assertEqual(sug[p2.name], vazia.name)           # 1 vs 3: continua a ser a vazia
+        self.assertIsNone(sug[sem_fase.name])
+        self.assertIn(cheia.name, {t.name for t in d["turmas"]})
+
+        alocar(json.dumps({p1.name: vazia.name, p2.name: cheia.name}))
+        self.assertEqual(frappe.db.get_value("Catecumeno", p1.name, ["turma", "status"]), (vazia.name, "Activo"))
+        self.assertIn(p2.name, nomes_na_turma(cheia.name))
+        self.assertNotIn(p1.name, {p.name for p in get_pendentes(ANO)["pendentes"]})
+
+    def test_preso_em_turma_encerrada_aparece_e_alocar_e_tudo_ou_nada(self):
+        from portal.catequese.page.turmas.turmas import alocar, get_pendentes
+
+        preso = catecumeno("_Teste PP Preso")
+        antiga = turma(FASE_A, [preso])
+        frappe.db.set_value("Turma", antiga.name, "status", "Inactivo")
+        ocupado = catecumeno("_Teste PP Ocupado")
+        turma(FASE_B, [ocupado])
+        nova = turma(FASE_A)
+
+        linha = next(p for p in get_pendentes(ANO)["pendentes"] if p.name == preso.name)
+        self.assertEqual(linha.turma_encerrada, antiga.name)
+
+        # o ocupado já tem turma activa: falha tudo e o preso também não é alocado
+        self.assertRaises(frappe.ValidationError, alocar, json.dumps({preso.name: nova.name, ocupado.name: nova.name}))
+        frappe.db.rollback()

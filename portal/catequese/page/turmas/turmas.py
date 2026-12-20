@@ -19,7 +19,7 @@ from frappe.utils import cint
 from portal.catequese.queries import turma_activa_de
 from portal.catequese.renovacao import RENOVADO
 from portal.catequese.turma import adicionar_a_turma, mover_catecumenos_em_massa
-from portal.catequese.utils import ano_actual
+from portal.catequese.utils import ano_actual, tamanhos_turma
 
 FORA = ("Inactivo", "Inativo", "Transferido", "Crismado")
 RESULTADOS = ("Transita", "Permanece", "Desistente")
@@ -212,6 +212,7 @@ def get_lista(ano=None):
 
     turmas.sort(key=lambda t: (t.ordem, t.fase or "", t.name))
     return {
+        "pendentes": _contar_pendentes(),
         "ano": ano,
         "ano_actual": ano_actual(),
         "anos": frappe.get_all("Ano Lectivo", pluck="name", order_by="name desc"),
@@ -338,7 +339,11 @@ def criar_turma(valores):
 def adicionar(turma, catecumenos):
     """Acrescenta catecúmenos sem turma activa (os outros mudam pela Troca de Turma / Mover)."""
     _assert_coordenador()
-    catecumenos = [c for c in (frappe.parse_json(catecumenos) or []) if c]
+    _adicionar(turma, [c for c in (frappe.parse_json(catecumenos) or []) if c])
+    return _turma(frappe.get_doc("Turma", turma))
+
+
+def _adicionar(turma, catecumenos):
     doc = frappe.get_doc("Turma", turma)
     doc.check_permission("write")
     if doc.status != "Activo":
@@ -362,7 +367,88 @@ def adicionar(turma, catecumenos):
         adicionar_a_turma(turma, docs)
         for c in docs:
             frappe.db.set_value("Catecumeno", c.name, {"turma": doc.name, "fase": doc.fase, "status": "Activo"})
-    return _turma(frappe.get_doc("Turma", turma))
+    return len(docs)
+
+
+# ── À espera de turma (substitui a Alocação em Massa) ─────────────────────────
+
+def _ocupacao(turmas):
+    """Catecúmenos que contam em cada turma (como o "total" da lista: não saíram nem terminaram)."""
+    if not turmas:
+        return {}
+    return dict(frappe.db.sql("""
+        SELECT tc.parent, COUNT(*) FROM `tabTurma Catecumenos` tc
+        LEFT JOIN `tabCatecumeno` c ON c.name = tc.catecumeno
+        WHERE tc.parenttype = 'Turma' AND tc.parent IN %(turmas)s AND IFNULL(tc.catecumeno, '') != ''
+          AND IFNULL(tc.estado, '') != 'Inativo' AND IFNULL(c.status, '') NOT IN %(fora)s
+        GROUP BY tc.parent""", {"turmas": tuple(turmas), "fora": FORA}))
+
+
+_SEM_TURMA = """
+    FROM `tabCatecumeno` c
+    LEFT JOIN `tabTurma` t ON t.name = c.turma
+    WHERE c.status IN ('Activo', 'Pendente')
+      AND (IFNULL(c.turma, '') = '' OR IFNULL(t.status, '') != 'Activo')"""
+
+
+def _contar_pendentes():
+    return frappe.db.sql("SELECT COUNT(*)" + _SEM_TURMA)[0][0]
+
+
+@frappe.whitelist()
+def get_pendentes(ano=None):
+    """Quem está à espera de turma — Activo/Pendente sem turma, ou preso numa turma encerrada —
+    e a turma sugerida para cada um: a turma activa da sua fase, no ano escolhido, com menos
+    catecúmenos (contando as sugestões anteriores), como a Alocação em Massa."""
+    _assert_coordenador()
+    ano = ano or ano_actual()
+    minimo, ideal, maximo = (cint(x) for x in tamanhos_turma())
+
+    pendentes = frappe.db.sql("""
+        SELECT c.name, c.fase, c.idade, c.sexo, c.encarregado, c.contacto, c.status, c.creation,
+               IF(IFNULL(c.turma, '') = '', NULL, c.turma) AS turma_encerrada""" + _SEM_TURMA + """
+        ORDER BY c.idade, c.name""", as_dict=True)
+
+    turmas = frappe.get_all("Turma", filters={"ano_lectivo": ano, "status": "Activo"},
+                            fields=["name", "fase", "catequista", "catequista_adj", "dia", "hora", "local"],
+                            order_by="name asc", limit_page_length=0)
+    ocupacao = _ocupacao([t.name for t in turmas])
+    carga = {t.name: ocupacao.get(t.name, 0) for t in turmas}
+    por_fase = {}
+    for t in turmas:
+        t.total = carga[t.name]
+        por_fase.setdefault(t.fase, []).append(t.name)
+
+    for p in pendentes:
+        opcoes = por_fase.get(p.fase) or []
+        p.sugestao = min(opcoes, key=lambda n: (carga[n], n)) if opcoes else None
+        if p.sugestao:
+            carga[p.sugestao] += 1
+            p.cheia = bool(maximo and carga[p.sugestao] > maximo)
+
+    ordem = dict(frappe.get_all("Fase", fields=["name", "ordem"], as_list=True))
+    fases = sorted({p.fase or "" for p in pendentes}, key=lambda f: (not f, ordem.get(f) or 999, f))
+    return {
+        "ano": ano,
+        "pendentes": pendentes,
+        "fases": fases,
+        "turmas": turmas,
+        "tamanhos": {"minimo": minimo, "ideal": ideal, "maximo": maximo},
+    }
+
+
+@frappe.whitelist()
+def alocar(alocacoes):
+    """alocacoes: {catecumeno: turma}. Tudo ou nada: se algum não puder, nenhum é alocado."""
+    _assert_coordenador()
+    por_turma = {}
+    for c, t in (frappe.parse_json(alocacoes) or {}).items():
+        if c and t:
+            por_turma.setdefault(t, []).append(c)
+    if not por_turma:
+        frappe.throw(_("Escolha a turma de pelo menos um catecúmeno."))
+    feitos = sum(_adicionar(t, nomes) for t, nomes in por_turma.items())
+    return {"alocados": feitos, "turmas": list(por_turma)}
 
 
 @frappe.whitelist()
