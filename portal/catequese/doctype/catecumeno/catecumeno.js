@@ -426,6 +426,7 @@ function cq_resumo_catecumeno(frm) {
             const x = r.message || {};
             const t = x.turma;
             const linha = x.linha || {};
+            const motivo = { Permanece: linha.motivo_permanencia, Desistente: linha.motivo_desistencia }[linha.pre_avaliacao];
             const horario = t ? [t.dia, t.hora, t.local].filter(Boolean).join(' · ') : '';
             const turmaHtml = t
                 ? `<a href="/app/turma/${encodeURIComponent(t.name)}"><b>${cq.esc(t.name)}</b></a>${horario ? ` <small>${cq.esc(horario)}</small>` : ''}`
@@ -448,6 +449,8 @@ function cq_resumo_catecumeno(frm) {
                 pills: [cq.pill(d.status), d.comunidade ? cq.pill(d.comunidade) : ''],
                 subtitulo: [d.idade ? d.idade + ' anos' : '', d.sexo, d.fase].filter(Boolean).map(cq.esc).join(' · '),
                 factos: [
+                    linha.pre_avaliacao && { v: cq.esc(linha.pre_avaliacao), l: 'Pauta', classe: 'p-' + cq.norm(linha.pre_avaliacao),
+                        dica: motivo ? 'Motivo: ' + motivo : '' },
                     { v: linha.nr_de_faltas != null ? linha.nr_de_faltas : '—', l: 'Faltas' },
                     { v: d.ficha_de_catecumeno ? '✓' : '✗', l: 'Ficha' },
                 ],

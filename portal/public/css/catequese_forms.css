@@ -96,13 +96,16 @@
 .cq-resumo-pills { display: flex; gap: 6px; flex-wrap: wrap; order: 2; }
 .cq-resumo h2 { margin: 0; font-size: 1.05rem; font-weight: 800; color: var(--cq-ink); order: 1; letter-spacing: -0.01em; }
 .cq-resumo-id p { margin: 0; font-size: 0.82rem; color: var(--cq-accent-text); order: 3; }
-.cq-factos { display: flex; gap: 6px; }
+.cq-factos { display: flex; gap: 6px; flex-wrap: wrap; }
 .cq-facto {
   display: flex; align-items: baseline; gap: 5px; padding: 3px 10px; border-radius: 999px;
   background: rgba(255, 255, 255, 0.7); border: 1px solid var(--cq-accent-line); white-space: nowrap;
 }
 [data-theme="dark"] .cq-facto { background: rgba(255, 255, 255, 0.05); }
 .cq-facto b { font-size: 0.9rem; font-weight: 800; color: var(--cq-ink); }
+.cq-facto.p-transita b { color: #15803d; }
+.cq-facto.p-permanece b { color: #b45309; }
+.cq-facto.p-desistente b { color: #b91c1c; }
 .cq-facto span { font-size: 0.66rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--cq-accent-text); }
 .cq-resumo-linha {
   display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; margin-top: 8px; padding-top: 8px;

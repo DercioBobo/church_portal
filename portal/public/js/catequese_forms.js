@@ -137,7 +137,7 @@
       const f = frm.fields_dict[campo];
       if (!f) return;
       const factos = (o.factos || []).filter(Boolean).map((x) =>
-        `<div class="cq-facto"><b>${x.v}</b><span>${esc(x.l)}</span></div>`).join('');
+        `<div class="cq-facto ${esc(x.classe || '')}" title="${esc(x.dica || '')}"><b>${x.v}</b><span>${esc(x.l)}</span></div>`).join('');
       f.$wrapper.html(`
         <div class="cq-resumo">
           <div class="cq-resumo-top">

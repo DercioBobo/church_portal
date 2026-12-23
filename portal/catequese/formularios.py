@@ -29,6 +29,7 @@ def resumo_catecumeno(nome):
         })
     out["linha"] = frappe.db.get_value(
         "Turma Catecumenos", {"parent": doc.turma, "parenttype": "Turma", "catecumeno": doc.name},
-        ["estado", "nr_de_faltas", "ficha_de_catecumeno", "renovacao", "pre_avaliacao"], as_dict=True,
+        ["estado", "nr_de_faltas", "ficha_de_catecumeno", "renovacao", "pre_avaliacao",
+         "motivo_permanencia", "motivo_desistencia"], as_dict=True,
     )
     return out
