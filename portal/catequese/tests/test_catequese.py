@@ -115,6 +115,18 @@ class TestInscricao(BaseCatequese):
         obs = frappe.db.get_value("Catecumeno", "_Teste Insc Transf", "observacoes")
         self.assertIn("São José", obs)
 
+    def test_procurar_familia_pelo_contacto(self):
+        from portal.catequese.inscricao_utils import procurar_familia
+
+        catecumeno("_Teste Fam Um", encarregado="Ana Família", contacto="+258 86 700 1122 / 829999999", residencia="Liberdade")
+        i = self.inscricao("_Teste Fam Dois", encarregado="ana  familia", contacto="867001122", residencia="")
+        familias = procurar_familia("86 700 11 22")
+        self.assertEqual(len(familias), 1)
+        self.assertEqual({p["nome"] for p in familias[0]["pessoas"]}, {"_Teste Fam Um", "_Teste Fam Dois"})
+        self.assertEqual(familias[0]["dados"]["residencia"], "Liberdade")
+        self.assertEqual([p["nome"] for p in procurar_familia("867001122", i.name)[0]["pessoas"]], ["_Teste Fam Um"])
+        self.assertEqual(procurar_familia("123"), [])
+
     def test_ficha_leva_os_pais_e_a_ficha_entregue(self):
         self.inscricao("_Teste Insc Pais", nome_da_mae="Mãe Teste", contacto_da_mae="841111111", ficha_de_catecumenato=1).submit()
         c = frappe.get_doc("Catecumeno", "_Teste Insc Pais")

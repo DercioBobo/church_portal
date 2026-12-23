@@ -1,9 +1,13 @@
 # API para Utilitários de Inscrição
 # Localização: portal/catequese/inscricao_utils.py
 
+import re
+
 import frappe
 from frappe import _
 from frappe.utils import getdate, nowdate, cint
+
+from portal.catequese.utils import _sem_acentos
 
 # Mapeamento de fases para progressão (transferências)
 # Ajustar conforme as fases reais do sistema
@@ -86,6 +90,51 @@ def verificar_duplicados(nome, data_nascimento=''):
         })
     
     return duplicados
+
+
+def _numeros(contacto):
+    """Os telemóveis de um campo de contacto, só com os 9 algarismos ("+258 84 123 4567 / 82..." → {...})."""
+    out = set()
+    for parte in re.split(r"[^\d\s().+-]+", str(contacto or "")):
+        out.update(re.findall(r"8[2-7]\d{7}", re.sub(r"\D", "", parte)))
+    return out
+
+
+# O que os irmãos têm em comum (existe em Catecumeno e em Inscricao)
+CAMPOS_FAMILIA = ["encarregado", "contacto", "residencia", "comunidade",
+                  "nome_do_pai", "contacto_do_pai", "nome_da_mae", "contacto_da_mae"]
+
+
+@frappe.whitelist()
+def procurar_familia(contacto, inscricao=None):
+    """
+    Famílias que já usam este número (encarregado, pai ou mãe), nos catecúmenos e nas inscrições por submeter.
+    Uma por encarregado: {encarregado, pessoas: [{nome, fase, estado}], dados: {campo: valor mais recente}}.
+    `inscricao`: a que está aberta, para não se encontrar a si própria.
+    """
+    frappe.has_permission("Inscricao", "create", throw=True)
+    procurados = _numeros(contacto)
+    if not procurados:
+        return []
+
+    linhas = frappe.get_all("Catecumeno", fields=["name as nome", "fase", "status as estado", "modified"] + CAMPOS_FAMILIA,
+                            limit_page_length=0)
+    linhas += frappe.get_all("Inscricao", filters={"docstatus": 0, "name": ["!=", inscricao or ""]},
+                             fields=["nome_completo as nome", "fase", "modified"] + CAMPOS_FAMILIA,
+                             limit_page_length=0)
+    linhas = [l for l in linhas
+              if procurados & (_numeros(l.contacto) | _numeros(l.contacto_do_pai) | _numeros(l.contacto_da_mae))]
+    linhas.sort(key=lambda l: str(l.modified), reverse=True)
+
+    familias = {}
+    for l in linhas:
+        chave = " ".join(_sem_acentos(l.encarregado).split())
+        f = familias.setdefault(chave, {"encarregado": l.encarregado or "", "pessoas": [], "dados": {}})
+        f["pessoas"].append({"nome": l.nome, "fase": l.fase or "", "estado": l.get("estado") or _("inscrição por submeter")})
+        for campo in CAMPOS_FAMILIA:
+            if l.get(campo) and campo not in f["dados"]:
+                f["dados"][campo] = l.get(campo)
+    return list(familias.values())[:5]
 
 
 @frappe.whitelist()

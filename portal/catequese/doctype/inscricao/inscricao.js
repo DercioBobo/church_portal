@@ -34,6 +34,13 @@ frappe.ui.form.on('Inscricao', {
     },
 
     refresh(frm) {
+        $(frm.fields_dict.contacto.wrapper).find('.familia-conhecida').remove();
+        if (frm.is_new()) {
+            frm.add_custom_button(__('Já tem irmão na catequese?'), () => pedir_familia(frm));
+        } else if (frm.doc.docstatus < 2) {
+            frm.add_custom_button(__('+ Inscrever irmão'), () => inscrever_irmao(frm));
+        }
+
         // Se tem fase mas não tem turma, mostrar opção de alocar
         if (!frm.is_new() && frm.doc.docstatus === 0 && frm.doc.fase && !frm.doc.turma) {
             mostrar_aviso_sem_turma(frm);
@@ -101,6 +108,20 @@ frappe.ui.form.on('Inscricao', {
         }
     },
     
+    // ========== CONTACTO: a família já é conhecida? ==========
+    contacto(frm) {
+        const caixa = $(frm.fields_dict.contacto.wrapper);
+        caixa.find('.familia-conhecida').remove();
+        const { name, contacto } = frm.doc;
+        if (!contacto || frm.familia_usada === name) return;
+        procurar_familia(frm, contacto).then((familias) => {
+            // Entretanto pode ter-se aberto outra inscrição ou mudado o número
+            if (!familias.length || frm.doc.name !== name || frm.doc.contacto !== contacto) return;
+            caixa.find('.familia-conhecida').remove();
+            mostrar_familias(frm, familias, caixa);
+        });
+    },
+
     // ========== NOME ==========
     nome_completo(frm) {
         if (frm.doc.nome_completo && frm.doc.nome_completo.length > 5) {
@@ -196,6 +217,84 @@ frappe.ui.form.on('Inscricao', {
         }
     }
 });
+
+// ========== IRMÃOS ==========
+
+const CAMPOS_DA_FAMILIA = ['encarregado', 'contacto', 'residencia', 'comunidade', 'nucleo', 'ano_lectivo',
+    'nome_do_pai', 'contacto_do_pai', 'nome_da_mae', 'contacto_da_mae'];
+
+// Nova inscrição com os dados da família já preenchidos: fica só o que é do irmão
+function inscrever_irmao(frm) {
+    if (frm.is_dirty()) {
+        frappe.msgprint(__('Guarde primeiro esta inscrição.'));
+        return;
+    }
+    const origem = frm.doc;
+    const nova = frappe.model.get_new_doc('Inscricao');
+    CAMPOS_DA_FAMILIA.forEach((c) => { if (origem[c]) nova[c] = origem[c]; });
+    if (origem.transferencia) {
+        // Os irmãos costumam vir da mesma paróquia
+        Object.assign(nova, { transferencia: 1, nova_inscricao: 0, paroquia_que_frequentava: origem.paroquia_que_frequentava });
+    }
+    frappe.set_route('Form', 'Inscricao', nova.name);
+    frappe.show_alert({
+        message: __('Dados da família copiados de {0}. Falta só o irmão.', [frappe.utils.escape_html(origem.nome_completo)]),
+        indicator: 'green',
+    }, 7);
+}
+
+function procurar_familia(frm, contacto) {
+    return frappe.xcall('portal.catequese.inscricao_utils.procurar_familia', { contacto, inscricao: frm.doc.name });
+}
+
+// Pelo número, antes de escrever o resto
+function pedir_familia(frm) {
+    const d = new frappe.ui.Dialog({
+        title: __('Já tem irmão na catequese?'),
+        fields: [
+            { fieldname: 'contacto', fieldtype: 'Data', label: __('Telemóvel do encarregado, do pai ou da mãe'), reqd: 1 },
+            { fieldname: 'resultado', fieldtype: 'HTML' },
+        ],
+        primary_action_label: __('Procurar'),
+        primary_action({ contacto }) {
+            procurar_familia(frm, contacto).then((familias) => {
+                const caixa = d.fields_dict.resultado.$wrapper.empty();
+                if (familias.length) mostrar_familias(frm, familias, caixa, () => d.hide());
+                else caixa.text(__('Nenhuma família com este número. Confirme se tem 9 algarismos.'));
+            });
+        },
+    });
+    d.show();
+}
+
+function mostrar_familias(frm, familias, caixa, depois) {
+    const esc = (t) => frappe.utils.escape_html(String(t || ''));
+    familias.forEach((f) => {
+        const pessoas = f.pessoas.map((p) => `<b>${esc(p.nome)}</b> (${esc([p.fase, p.estado].filter(Boolean).join(', '))})`).join('<br>');
+        const outros = [f.encarregado && __('Encarregado: {0}', [f.encarregado]), f.dados.residencia].filter(Boolean).join(' · ');
+        const el = $(`<div class="familia-conhecida" style="margin: 8px 0; padding: 10px 12px; border: 1px solid var(--border-color); border-left: 4px solid #2196f3; border-radius: 8px;">
+            <div class="text-muted small">${__('Este número já é da família de')}</div>
+            <div>${pessoas}</div>
+            <div class="text-muted small">${esc(outros)}</div>
+            <button type="button" class="btn btn-xs btn-primary" style="margin-top: 8px;">${__('Usar os dados da família')}</button>
+        </div>`);
+        el.find('button').on('click', () => {
+            usar_familia(frm, f.dados);
+            caixa.find('.familia-conhecida').remove();
+            if (depois) depois();
+        });
+        caixa.append(el);
+    });
+}
+
+// Só o que está vazio: o que já se escreveu pode ser mais recente
+function usar_familia(frm, dados) {
+    const valores = {};
+    Object.keys(dados).forEach((c) => { if (!frm.doc[c]) valores[c] = dados[c]; });
+    frm.familia_usada = frm.doc.name;   // não voltar a perguntar nesta inscrição
+    frm.set_value(valores);
+    frappe.show_alert({ message: __('Dados da família preenchidos. Confirme se a morada ainda é a mesma.'), indicator: 'green' }, 7);
+}
 
 // ========== FUNÇÕES AUXILIARES ==========
 
