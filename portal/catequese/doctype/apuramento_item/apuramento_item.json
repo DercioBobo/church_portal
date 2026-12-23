@@ -25,6 +25,7 @@
   "idade",
   "sexo",
   "resultado",
+  "motivo",
   "turma_nome",
   "column_break_bqao",
   "renovacao",
@@ -479,6 +480,14 @@
    "unique": 0
   },
   {
+   "description": "Motivo de permanência ou de desistência da pauta, copiado da turma ao submeter.",
+   "fieldname": "motivo",
+   "fieldtype": "Small Text",
+   "label": "Motivo",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
    "allow_bulk_edit": 0,
    "allow_in_quick_entry": 0,
    "allow_on_submit": 0,
@@ -672,7 +681,7 @@
  "links": [],
  "make_attachments_public": 0,
  "max_attachments": 0,
- "modified": "2026-10-04 15:05:42.000000",
+ "modified": "2026-12-23 22:30:00.000000",
  "modified_by": "Administrator",
  "module": "Catequese",
  "name": "Apuramento Item",

@@ -1001,6 +1001,23 @@ class TestApuramento(BaseCatequese):
         self.assertEqual(frappe.db.get_value("Turma Catecumenos", {"parent": origem.name, "catecumeno": sai.name}, "estado"), "Inativo")
         self.assertEqual(frappe.db.get_value("Catecumeno", fica.name, "fase"), FASE_B)
 
+    def test_motivo_da_pauta_fica_no_historico(self):
+        from portal.catequese.catecumeno_historico_api import get_historico_catecumeno
+
+        fica, sai = catecumeno("_Teste Apur Motivo Fica"), catecumeno("_Teste Apur Motivo Sai")
+        origem = turma(fase("_Teste Apur Fase Motivo", fase_seguinte_transita=FASE_B), [fica, sai])
+        for nome, valores in ((fica.name, {"pre_avaliacao": "Permanece", "motivo_permanencia": "Muitas faltas"}),
+                              (sai.name, {"pre_avaliacao": "Desistente", "motivo_desistencia": "Nunca apareceu"})):
+            frappe.db.set_value("Turma Catecumenos", {"parent": origem.name, "catecumeno": nome}, valores)
+        self.apuramento(origem, {fica.name: "Permanece", sai.name: "Desistente"}).submit()
+
+        # mesmo que a pauta da turma antiga seja limpa depois, o histórico mantém o motivo
+        for nome, pauta, motivo in ((fica.name, "Permanece", "Muitas faltas"), (sai.name, "Desistente", "Nunca apareceu")):
+            frappe.db.set_value("Turma Catecumenos", {"parent": origem.name, "catecumeno": nome},
+                                {"pre_avaliacao": "", "motivo_permanencia": None, "motivo_desistencia": None})
+            e = next(e for e in get_historico_catecumeno(nome)["eventos"] if e["tipo"] == "apuramento")
+            self.assertEqual((e["ano"], e["pauta"], e["nota"]), (ANO, pauta, "Motivo: " + motivo))
+
     def test_sem_resultado_e_recusado(self):
         c = catecumeno("_Teste Apur Sem Resultado")
         origem = turma(fase("_Teste Apur Fase 2", fase_seguinte_transita=FASE_B), [c])

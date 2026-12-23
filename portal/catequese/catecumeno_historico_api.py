@@ -90,6 +90,7 @@ def _turmas(cat, apuradas):
             "estado": l.estado if l.estado and l.estado != "Activo" else "",
             # depois do apuramento o resultado já aparece como acontecimento do ano
             "pauta": "" if l.turma in apuradas else (l.pre_avaliacao or ""),
+            "avaliacao": l.pre_avaliacao or "",
             "motivo": (motivo or "").strip(),
             "faltas": cint(l.nr_de_faltas),
             "renovacao": l.renovacao if l.renovacao in ("Sim", "Não", "Isento") else "",
@@ -204,7 +205,7 @@ def _apuramentos(cat):
     """Só os submetidos: um rascunho ainda não aconteceu e um cancelado foi desfeito."""
     return frappe.db.sql("""
         SELECT ap.name, ap.creation, ap.ano_lectivo_actual, ap.ano_lectivo_seguinte, ap.fase_actual,
-               ap.fase_seguinte, ap.fase_seguinte_permanece, ai.resultado, ai.turma_nome
+               ap.fase_seguinte, ap.fase_seguinte_permanece, ai.resultado, ai.motivo, ai.turma_nome
         FROM `tabApuramento Item` ai JOIN `tabApuramento de Turmas` ap ON ap.name = ai.parent
         WHERE ai.catecumeno = %s AND ap.docstatus = 1""", cat.name, as_dict=True)
 
@@ -225,6 +226,10 @@ def _evento_apuramento(a, turmas):
     else:
         titulo, icone = _("Permaneceu em {0}").format(a.fase_seguinte_permanece or a.fase_actual), "🔁"
         detalhe = _("continua em {0}").format(seguinte)
-    motivo = next((t["motivo"] for t in turmas if t["turma"] == a.turma_nome), "")
-    return _evento("apuramento", icone, titulo, a.creation, a.ano_lectivo_actual, detalhe, motivo,
-                   ("Apuramento de Turmas", a.name))
+    # apuramentos antigos não guardavam o motivo: vai-se buscar à turma, se a pauta ainda for a mesma
+    motivo = a.motivo or next((t["motivo"] for t in turmas
+                               if t["turma"] == a.turma_nome and t["avaliacao"] == a.resultado), "")
+    e = _evento("apuramento", icone, titulo, a.creation, a.ano_lectivo_actual, detalhe,
+                _("Motivo: {0}").format(motivo) if motivo else "", ("Apuramento de Turmas", a.name))
+    e["pauta"] = a.resultado or ""
+    return e

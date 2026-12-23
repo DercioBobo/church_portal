@@ -518,6 +518,7 @@ function cq_historico_ano(a, dia) {
             <span class="cq-hist-data">${e.data ? cq.esc(dia(e.data)) : 'sem data'}</span>
             <span class="cq-hist-icone">${cq.esc(e.icone)}</span>
             <div><b>${titulo}</b>${e.detalhe ? ` <span class="cq-hist-detalhe">${cq.esc(e.detalhe)}</span>` : ''}
+                ${e.pauta ? `<div>Pauta: <b class="cq-hist-p-${cq.norm(e.pauta)}">${cq.esc(e.pauta)}</b></div>` : ''}
                 ${e.nota ? `<div class="cq-hist-nota">${cq.esc(e.nota)}</div>` : ''}</div>
         </li>`;
     };

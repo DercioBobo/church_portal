@@ -18,7 +18,7 @@ import frappe
 from frappe.model.document import Document
 
 from portal.catequese import descer_fase
-from portal.catequese.utils import tamanhos_turma
+from portal.catequese.utils import MOTIVO_DA_AVALIACAO, tamanhos_turma
 
 TABELA_TURMA = "lista_catecumenos"
 ESTADOS_FORA = ("inactivo", "inativo", "desistente")
@@ -36,6 +36,7 @@ class ApuramentodeTurmas(Document):
     def before_submit(self):
         # (era o Server Script "Apuramento Script")
         self._validar()
+        self._guardar_motivos()
         self._processar()
 
     def on_cancel(self):
@@ -146,6 +147,17 @@ class ApuramentodeTurmas(Document):
             frappe.throw("Estes catecúmenos já não estão activos e não podem transitar/permanecer "
                          "(marque-os Desistente ou retire-os da lista): "
                          + ", ".join(f"{s.name} ({s.status})" for s in saidos[:10]))
+
+    def _guardar_motivos(self):
+        """Copia da turma o motivo da pauta (permanência / desistência), para o histórico do catecúmeno:
+        na turma pode perder-se depois (ex.: ao reactivar limpa-se a pauta da linha)."""
+        linhas = {(l.parent, l.catecumeno): l for l in frappe.get_all(
+            "Turma Catecumenos", filters={"parent": ["in", self._turmas_incluidas()], "parenttype": "Turma"},
+            fields=["parent", "catecumeno", *MOTIVO_DA_AVALIACAO.values()], limit_page_length=0)}
+        for i in self.get("apuramento_item") or []:
+            campo = MOTIVO_DA_AVALIACAO.get((i.get("resultado") or "").strip())
+            linha = linhas.get((i.get("turma_nome"), i.get("catecumeno")))
+            i.motivo = linha.get(campo) if campo and linha else None
 
     def _turmas_incluidas(self):
         return [t.get("turma") for t in (self.get("apuramento_turmas") or []) if t.get("incluir") and t.get("turma")]
