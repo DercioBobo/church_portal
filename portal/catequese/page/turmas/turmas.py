@@ -159,14 +159,15 @@ def _fases_sem_pauta():
 
 def _problemas(turma=None):
     """{turma: [{chave, titulo, descricao, rotulo, registos: [{name, texto}]}]} (só uma turma, se indicada)."""
-    from portal.catequese.page.qualidade_dados.qualidade_dados import VERIFICACOES
+    from portal.catequese.page.qualidade_dados.qualidade_dados import VERIFICACOES, _ignorados, separar
 
     out = {}
+    ignorados = _ignorados()   # o que foi ignorado na Qualidade dos Dados também não aparece aqui
     for chave, (turmas_de, texto) in PROBLEMAS.items():
         v = VERIFICACOES.get(chave)
         if not v:
             continue
-        for r in v["fn"]():
+        for r in separar(chave, ignorados)[0]:
             for t in turmas_de(r):
                 if not t or (turma and t != turma):
                     continue

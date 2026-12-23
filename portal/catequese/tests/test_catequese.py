@@ -1429,6 +1429,34 @@ class TestQualidadeDados(BaseCatequese):
         for v in resumo:
             self.assertIsInstance(v["total"], int, v["chave"])
 
+    def test_ignorar_alerta(self):
+        from portal.catequese.page.qualidade_dados.qualidade_dados import get_registos, get_verificacoes, ignorar, repor
+
+        chave = "cat_contacto_invalido"
+        def nomes(ignorados=0):
+            return {r.name for r in get_registos(chave, ignorados)}
+        def resumo():
+            return next(v for v in get_verificacoes() if v["chave"] == chave)
+
+        c = catecumeno("_Teste QD Ignorar", contacto="123")
+        self.assertIn(c.name, nomes())
+        antes = resumo()
+        self.assertEqual(ignorar(chave, json.dumps([c.name])), 1)
+        self.assertEqual(ignorar(chave, json.dumps([c.name])), 0)   # duas vezes não duplica
+        self.assertNotIn(c.name, nomes())
+        self.assertIn(c.name, nomes(1))
+        depois = resumo()
+        self.assertEqual((depois["total"], depois["ignorados"]), (antes["total"] - 1, antes["ignorados"] + 1))
+
+        frappe.db.set_value("Catecumeno", c.name, "contacto", "456")   # outro número errado: volta
+        self.assertIn(c.name, nomes())
+        ignorar(chave, json.dumps([c.name]))
+        repor(chave, json.dumps([c.name]))
+        self.assertIn(c.name, nomes())
+
+        ignorar(chave, json.dumps([c.name]))
+        frappe.delete_doc("Catecumeno", c.name)   # um alerta ignorado não impede de apagar
+
     def test_recalcular_idade(self):
         from portal.catequese.page.qualidade_dados.qualidade_dados import corrigir, get_registos
 

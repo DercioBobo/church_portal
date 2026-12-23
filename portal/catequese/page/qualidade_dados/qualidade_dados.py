@@ -5,6 +5,9 @@ e correcções em massa para os casos simples.
 Cada verificação é uma função registada com @verificacao: devolve as linhas
 com problema (cada linha tem `name`, usado na selecção e na correcção).
 Para acrescentar uma verificação basta escrever mais uma função.
+
+Um alerta pode ser ignorado (DocType Alerta Ignorado). Volta a aparecer se mudar o que o causou:
+as colunas da verificação em SITUACAO.
 """
 
 import re
@@ -23,6 +26,30 @@ AREAS = ["Catecúmenos", "Pauta", "Sacramentos", "Turmas", "Catequistas", "Plano
 VIVOS = "c.status IN ('Activo', 'Pendente')"
 
 VERIFICACOES = {}
+
+# O que define cada alerta: se mudar, um alerta ignorado volta. Sem entrada: fica ignorado até o repor.
+SITUACAO = {
+    "cat_idade_errada": ["data_de_nascimento"],
+    "cat_idade_invulgar": ["fase"],
+    "cat_turma_divergente": ["turma", "turma_real"],
+    "cat_fase_divergente": ["fase", "fase_da_turma"],
+    "cat_varias_turmas": ["turmas"],
+    "cat_turma_inactiva": ["turma"],
+    "cat_fora_da_lista": ["turma"],
+    "cat_nome_antigo_na_turma": ["nome_antigo"],
+    "cat_saiu_mas_na_turma": ["estado_catecumeno"],
+    "cat_contacto_invalido": ["contacto"],
+    "cat_nomes_parecidos": ["parecido_com"],
+    "pauta_talvez_desistente": ["motivo_permanencia"],
+    "sac_ordem": ["baptismo", "eucaristia", "crisma"],
+    "sac_sem_data": ["sem_data"],
+    "sac_documentos_em_falta": ["falta"],
+    "turma_sobrelotada": ["maximo"],
+    "turma_sem_horario": ["dia", "hora", "local"],
+    "turma_catequista_inactivo": ["catequista_inactivo"],
+    "plano_externas_por_classificar": ["organizador_sugerido"],
+    "plano_a_confirmar_proximas": ["data"],
+}
 
 
 def _assert_coordenador():
@@ -257,7 +284,7 @@ def _cat_nome_antigo_na_turma():
 
 @verificacao("cat_saiu_mas_na_turma", "Catecúmenos", "Saíram, mas continuam na lista da turma",
              "Estado Inactivo, Transferido ou Crismado mas ainda listados como activos numa turma activa.",
-             "Catecumeno", ["estado_catecumeno", "turma"],
+             "Turma Catecumenos", ["estado_catecumeno", "turma"],
              {"accao": "inativar_na_turma", "rotulo": "Marcar como Inativo na turma"},
              link={"doctype": "Catecumeno", "campo": "catecumeno"}, nome="catecumeno")
 def _cat_saiu_mas_na_turma():
@@ -442,7 +469,7 @@ def _sac_sem_data():
 
 @verificacao("sac_documentos_em_falta", "Sacramentos", "Candidatos sem documentos (ano actual)",
              "Candidatos de Preparações do ano actual sem a ficha ou sem os documentos dos padrinhos.",
-             "Catecumeno", ["preparacao", "falta"],
+             "Candidatos ao Sacramento Table", ["preparacao", "falta"],
              link={"doctype": "Preparacao do Sacramento", "campo": "preparacao"}, nome="catecumeno")
 def _sac_documentos_em_falta():
     out = []
@@ -780,11 +807,37 @@ ACCOES = {
 # API da página
 # ═════════════════════════════════════════════════════════════════════════════
 
-def _meta(chave, total):
+def _meta(chave, total, ignorados=0):
     v = VERIFICACOES[chave]
     return {"chave": chave, "area": v["area"], "titulo": v["titulo"], "descricao": v["descricao"],
             "doctype": v["doctype"], "colunas": v["colunas"], "correccao": v["correccao"],
-            "link": v["link"], "nome": v["nome"], "total": total}
+            "link": v["link"], "nome": v["nome"], "total": total, "ignorados": ignorados}
+
+
+def _situacao(chave, linha):
+    valores = [str(linha.get(c) or "") for c in SITUACAO.get(chave, [])]
+    if chave == "catequista_sem_turma":
+        valores.append(str(ano_actual() or ""))   # ignorado só neste ano
+    return " · ".join(valores).strip()
+
+
+def _ignorados(chave=None):
+    """{(verificação, registo, situação): registo Alerta Ignorado}"""
+    return {(i.verificacao, i.registo, (i.situacao or "").strip()): i for i in frappe.get_all(
+        "Alerta Ignorado", filters={"verificacao": chave} if chave else {},
+        fields=["name", "verificacao", "registo", "situacao", "owner", "creation"], limit_page_length=0)}
+
+
+def separar(chave, ignorados=None):
+    """(por rever, ignoradas): as linhas da verificação. `ignorados`: de _ignorados(), para várias seguidas."""
+    ignorados = _ignorados(chave) if ignorados is None else ignorados
+    rever, fora = [], []
+    for linha in VERIFICACOES[chave]["fn"]():
+        i = ignorados.get((chave, linha.name, _situacao(chave, linha)))
+        if i:
+            linha.ignorado_por, linha.ignorado_em = i.owner, i.creation
+        (fora if i else rever).append(linha)
+    return rever, fora
 
 
 @frappe.whitelist()
@@ -792,19 +845,57 @@ def get_verificacoes():
     """Resumo: contagem por verificação, pela ordem das áreas."""
     _assert_coordenador()
     out = []
+    ignorados = _ignorados()
     for area in AREAS:
         for chave, v in VERIFICACOES.items():
             if v["area"] == area:
-                out.append(_meta(chave, len(v["fn"]())))
+                rever, fora = separar(chave, ignorados)
+                out.append(_meta(chave, len(rever), len(fora)))
     return out
 
 
 @frappe.whitelist()
-def get_registos(chave):
+def get_registos(chave, ignorados=0):
+    """As linhas por rever, ou as que foram ignoradas (com quem e quando)."""
     _assert_coordenador()
     if chave not in VERIFICACOES:
         frappe.throw(_("Verificação desconhecida"))
-    return VERIFICACOES[chave]["fn"]()[:LIMITE]
+    rever, fora = separar(chave)
+    if not int(ignorados or 0):
+        return rever[:LIMITE]
+    nomes = {}
+    for l in fora:
+        if l.ignorado_por not in nomes:
+            nomes[l.ignorado_por] = frappe.db.get_value("User", l.ignorado_por, "full_name") or l.ignorado_por
+        l.ignorado_por = nomes[l.ignorado_por]
+        l.ignorado_em = getdate(l.ignorado_em).strftime("%d-%m-%Y")
+    return fora[:LIMITE]
+
+
+@frappe.whitelist(methods=["POST"])
+def ignorar(chave, nomes):
+    """Deixa de mostrar estes alertas, enquanto a situação for a mesma."""
+    _assert_coordenador()
+    if chave not in VERIFICACOES:
+        frappe.throw(_("Verificação desconhecida"))
+    nomes = set(frappe.parse_json(nomes) or [])
+    linhas = [l for l in separar(chave)[0] if l.name in nomes]
+    for l in linhas:
+        frappe.get_doc({
+            "doctype": "Alerta Ignorado", "verificacao": chave, "registo": l.name,
+            "registo_doctype": VERIFICACOES[chave]["doctype"], "situacao": _situacao(chave, l),
+        }).insert(ignore_permissions=True)
+    return len({l.name for l in linhas})
+
+
+@frappe.whitelist(methods=["POST"])
+def repor(chave, nomes):
+    """Volta a mostrar alertas ignorados."""
+    _assert_coordenador()
+    nomes = frappe.parse_json(nomes) or []
+    if nomes:
+        frappe.db.delete("Alerta Ignorado", {"verificacao": chave, "registo": ["in", nomes]})
+    return len(nomes)
 
 
 @frappe.whitelist()

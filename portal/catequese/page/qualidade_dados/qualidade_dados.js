@@ -52,7 +52,8 @@ const QD_ROTULOS = {
   preparacao: 'Preparação', falta: 'Falta', catecumenos: 'Catecúmenos', maximo: 'Máximo',
   dia: 'Dia', hora: 'Hora', local: 'Local', catequista_inactivo: 'Catequista inactivo',
   data: 'Data', organizador: 'Organizador', organizador_sugerido: 'Organizador sugerido',
-  motivo_permanencia: 'Motivo', indicio: 'Indício', catequista: 'Catequista', pre_avaliacao: 'Pauta',
+  motivo_permanencia: 'Motivo', indicio: 'Indício', catequista: 'Catequista', pre_avaliacao: 'Pauta', ano_da_turma: 'Ano da turma',
+  nome_antigo: 'Nome antigo', sugestao: 'Sugestão', ignorado_por: 'Ignorado por', ignorado_em: 'Ignorado em',
 };
 
 const QD_ICONE_AREA = { 'Catecúmenos': '👦', 'Pauta': '📋', 'Sacramentos': '✝️', 'Turmas': '👥', 'Catequistas': '🙋', 'Plano': '🗓️' };
@@ -67,6 +68,7 @@ function createQualidadeApp() {
     <h1>🩺 Qualidade dos Dados</h1>
     <span class="qd-muted">{{ totalProblemas }} registos a rever</span>
     <div style="flex:1"></div>
+    <label v-if="!loading && numBem" class="qd-ver-ok"><input type="checkbox" v-model="mostrarBem"> Mostrar o que está bem ({{ numBem }} ✓)</label>
     <button class="qd-btn" @click="carregar" :disabled="loading">↻ Verificar de novo</button>
   </div>
 
@@ -75,6 +77,7 @@ function createQualidadeApp() {
   <div v-else class="qd-layout" :class="'vista-' + vista">
     <!-- Verificações -->
     <div class="qd-checks">
+      <div v-if="!areas.length" class="qd-tudo-ok">✓ Está tudo em ordem.</div>
       <template v-for="a in areas" :key="a.nome">
         <div class="qd-area">
           <span>{{ a.icone }} {{ a.nome }}</span>
@@ -87,6 +90,7 @@ function createQualidadeApp() {
           <span class="qd-check-txt">
             <b>{{ v.titulo }}</b>
             <small v-if="v.correccao && v.total">correcção rápida disponível</small>
+            <small v-if="v.ignorados">{{ v.ignorados }} {{ v.ignorados === 1 ? 'ignorado' : 'ignorados' }}</small>
           </span>
         </button>
       </template>
@@ -101,14 +105,21 @@ function createQualidadeApp() {
           <div>
             <h2>{{ actual.titulo }}</h2>
             <p class="qd-muted">{{ actual.descricao }}</p>
+            <button v-if="actual.ignorados || verIgnorados" class="qd-link" @click="trocarIgnorados">
+              {{ verIgnorados ? '← Voltar aos que faltam rever' : 'Ver ignorados (' + actual.ignorados + ')' }}</button>
           </div>
         </div>
 
-        <div v-if="actual.correccao && registos.length" class="qd-actions">
+        <div v-if="registos.length && !loadingRegistos" class="qd-actions">
           <label class="qd-sel-all"><input type="checkbox" :checked="todosSeleccionados" @change="toggleTodos"> Todos ({{ registos.length }})</label>
           <span class="qd-muted">{{ seleccionados.length }} seleccionados</span>
           <div style="flex:1"></div>
-          <template v-if="actual.correccao.accao">
+          <button v-if="verIgnorados" class="qd-btn qd-btn-primary" :disabled="!seleccionados.length || saving"
+                  @click="mudarIgnorados('repor', [...seleccionados])">Voltar a mostrar</button>
+          <button v-else class="qd-btn" :disabled="!seleccionados.length || saving"
+                  @click="mudarIgnorados('ignorar', [...seleccionados])">Ignorar</button>
+          <template v-if="verIgnorados || !actual.correccao"></template>
+          <template v-else-if="actual.correccao.accao">
             <button class="qd-btn qd-btn-primary" :disabled="!seleccionados.length || saving" @click="aplicar(null)">
               {{ actual.correccao.rotulo }}
             </button>
@@ -121,25 +132,29 @@ function createQualidadeApp() {
         </div>
 
         <div v-if="loadingRegistos" class="qd-loading"><div class="qd-spinner"></div></div>
-        <div v-else-if="!registos.length" class="qd-empty">✓ Nada a corrigir aqui.</div>
+        <div v-else-if="!registos.length" class="qd-empty">{{ verIgnorados ? 'Nada ignorado aqui.' : '✓ Nada a corrigir aqui.' }}</div>
         <div v-else class="qd-table-wrap">
           <table class="qd-table">
             <thead>
               <tr>
-                <th v-if="actual.correccao" style="width:32px"></th>
+                <th style="width:32px"></th>
                 <th>Nome</th>
-                <th v-for="c in actual.colunas" :key="c">{{ rotulo(c) }}</th>
-                <th v-if="actual.correccao && actual.correccao.por_linha">Corrigir</th>
+                <th v-for="c in colunas" :key="c">{{ rotulo(c) }}</th>
+                <th v-if="porLinha">Corrigir</th>
+                <th></th>
               </tr>
             </thead>
             <tbody>
               <tr v-for="r in registos" :key="r.name">
-                <td v-if="actual.correccao" class="qd-td-sel"><input type="checkbox" :value="r.name" v-model="seleccionados"></td>
+                <td class="qd-td-sel"><input type="checkbox" :value="r.name" v-model="seleccionados"></td>
                 <td class="qd-td-nome"><a :href="link(r)" target="_blank">{{ nomeDe(r) }}</a></td>
-                <td v-for="c in actual.colunas" :key="c" :data-l="rotulo(c)">{{ r[c] || '—' }}</td>
-                <td v-if="actual.correccao && actual.correccao.por_linha" class="qd-row-fix" data-l="Corrigir">
+                <td v-for="c in colunas" :key="c" :data-l="rotulo(c)">{{ r[c] || '—' }}</td>
+                <td v-if="porLinha" class="qd-row-fix" data-l="Corrigir">
                   <button v-for="val in actual.correccao.valores" :key="val" class="qd-mini"
                           :disabled="saving" @click="aplicarLinha(r, val)" :title="val"><span class="qd-mini-c">{{ val[0] }}</span><span class="qd-mini-l">{{ val }}</span></button>
+                </td>
+                <td class="qd-td-ign">
+                  <button class="qd-link" :disabled="saving" @click="mudarIgnorados(verIgnorados ? 'repor' : 'ignorar', [r.name])">{{ verIgnorados ? 'Voltar a mostrar' : 'Ignorar' }}</button>
                 </td>
               </tr>
             </tbody>
@@ -160,9 +175,13 @@ function createQualidadeApp() {
       const saving = ref(false);
 
       const totalProblemas = computed(() => verificacoes.value.reduce((s, v) => s + (v.total || 0), 0));
+      // O que está bem fica escondido; a verificação aberta fica sempre na lista
+      const mostrarBem = ref(false);
+      const numBem = computed(() => verificacoes.value.filter((v) => !v.total).length);
       const areas = computed(() => {
         const out = [];
         verificacoes.value.forEach((v) => {
+          if (!v.total && !mostrarBem.value && !(actual.value && actual.value.chave === v.chave)) return;
           let a = out.find((x) => x.nome === v.area);
           if (!a) { a = { nome: v.area, icone: QD_ICONE_AREA[v.area] || '•', total: 0, verificacoes: [] }; out.push(a); }
           a.verificacoes.push(v);
@@ -170,6 +189,9 @@ function createQualidadeApp() {
         });
         return out;
       });
+      const verIgnorados = ref(false);
+      const colunas = computed(() => actual.value.colunas.concat(verIgnorados.value ? ['ignorado_por', 'ignorado_em'] : []));
+      const porLinha = computed(() => !verIgnorados.value && !!actual.value.correccao && !!actual.value.correccao.por_linha);
       const todosSeleccionados = computed(() =>
         registos.value.length > 0 && seleccionados.value.length === registos.value.length);
 
@@ -179,7 +201,7 @@ function createQualidadeApp() {
           verificacoes.value = await qdApi('get_verificacoes');
           if (actual.value) {
             const v = verificacoes.value.find((x) => x.chave === actual.value.chave);
-            if (v) await abrir(v);
+            if (v) await abrir(v, verIgnorados.value && v.ignorados > 0);
           }
         } finally {
           loading.value = false;
@@ -189,16 +211,45 @@ function createQualidadeApp() {
       // Telemóvel: ou a lista de verificações, ou os registos de uma (com "← Verificações")
       const vista = ref('lista');
 
-      async function abrir(v) {
+      async function abrir(v, ignorados = false) {
         actual.value = v;
+        verIgnorados.value = ignorados;
+        registos.value = [];
         vista.value = 'registos';
         if (window.innerWidth <= 900) window.scrollTo({ top: 0 });
         seleccionados.value = [];
         loadingRegistos.value = true;
         try {
-          registos.value = await qdApi('get_registos', { chave: v.chave });
+          const linhas = await qdApi('get_registos', { chave: v.chave, ignorados: ignorados ? 1 : 0 });
+          // Entretanto pode ter-se aberto outra
+          if (actual.value.chave === v.chave && verIgnorados.value === ignorados) registos.value = linhas;
         } finally {
-          loadingRegistos.value = false;
+          if (actual.value.chave === v.chave && verIgnorados.value === ignorados) loadingRegistos.value = false;
+        }
+      }
+
+      const trocarIgnorados = () => abrir(actual.value, !verIgnorados.value);
+
+      // metodo: 'ignorar' ou 'repor'. Não pede confirmação: desfaz-se em "Ver ignorados"
+      async function mudarIgnorados(metodo, nomes) {
+        const v = actual.value;
+        saving.value = true;
+        try {
+          await qdApi(metodo, { chave: v.chave, nomes: JSON.stringify(nomes) });
+          const n = registos.value.filter((r) => nomes.includes(r.name)).length;
+          registos.value = registos.value.filter((r) => !nomes.includes(r.name));
+          seleccionados.value = seleccionados.value.filter((x) => !nomes.includes(x));
+          const sinal = metodo === 'ignorar' ? 1 : -1;
+          v.total = Math.max(0, v.total - sinal * n);
+          v.ignorados = Math.max(0, v.ignorados + sinal * n);
+          frappe.show_alert({
+            message: metodo === 'ignorar' ? __('{0} ignorado(s)', [n]) : __('{0} de volta à lista', [n]),
+            indicator: 'green',
+          });
+        } catch (e) {
+          frappe.msgprint(__('Não foi possível guardar. Tente de novo.'));
+        } finally {
+          saving.value = false;
         }
       }
 
@@ -252,7 +303,7 @@ function createQualidadeApp() {
       return {
         verificacoes, loading, actual, registos, loadingRegistos, seleccionados, saving,
         totalProblemas, areas, nomeDe, todosSeleccionados, carregar, abrir, toggleTodos, aplicar, aplicarLinha, rotulo, link,
-        vista,
+        vista, mostrarBem, numBem, verIgnorados, colunas, porLinha, trocarIgnorados, mudarIgnorados,
       };
     },
   });

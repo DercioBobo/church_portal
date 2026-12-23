@@ -96,6 +96,9 @@ has_permission = {
 # ── Doc events ─────────────────────────────────────────────────────────────────
 # Auto-assigns the Catequista role whenever a Catequista record is saved
 # with a linked User — admin just sets the user field and saves.
+# Um alerta ignorado não impede de apagar o registo a que se refere
+ignore_links_on_delete = ["Alerta Ignorado"]
+
 doc_events = {
     "Catequista": {
         "after_insert": "portal.permissions.on_catequista_update",
