@@ -389,7 +389,8 @@ function createTurmasApp() {
                   </select>
                 </td>
                 <td v-if="!t.sem_pauta && col('renovacao')" data-rotulo="Renovação">
-                  <select class="tu-select tu-select-celula" :class="'r-' + (r.renovacao || 'vazio').toLowerCase()" :value="r.renovacao || ''"
+                  <span v-if="naoRenova(r)" class="tu-muted" title="Desistente na pauta: não se espera renovação">não se aplica</span>
+                  <select v-else class="tu-select tu-select-celula" :class="'r-' + (r.renovacao || 'vazio').toLowerCase()" :value="r.renovacao || ''"
                           @change="mudar(r, 'renovacao', $event.target.value)"
                           :title="r.renovacao === 'Sim' ? dinheiro(r.valor_renovacao) + (r.renovacao_coordenacao ? ' · coord.' : '') : ''">
                     <option v-for="p in RENOV" :key="p" :value="p">{{ p || '—' }}</option>
@@ -772,17 +773,24 @@ function createTurmasApp() {
           guardar({ [r.name]: alt });
         }).catch(() => { ev.target.value = r.pre_avaliacao || ''; });
       }
+      // Desistente na pauta: não se espera renovação (se já tinha pago, continua a ver-se)
+      const naoRenova = (r) => r.pre_avaliacao === 'Desistente' && !['Sim', 'Isento'].includes(r.renovacao);
       function emMassa(campo, ev) {
         const valor = ev.target.value;
         ev.target.value = '__';
         if (valor === '__' || !marcadas.value.length) return;
+        const fora = campo === 'renovacao' ? t.value.linhas.filter(naoRenova).map((r) => r.name) : [];
+        const nomes = marcadas.value.filter((n) => !fora.includes(n));
+        const saltadas = marcadas.value.length - nomes.length;
+        if (saltadas) frappe.show_alert({ message: __('{0} desistente(s) ignorado(s): não renovam', [saltadas]), indicator: 'orange' });
+        if (!nomes.length) return;
         const fazer = (motivo) => {
           const alt = {};
-          marcadas.value.forEach((n) => {
+          nomes.forEach((n) => {
             alt[n] = { [campo]: valor };
             if (motivo) alt[n][campoMotivo(valor)] = motivo;
           });
-          guardar(alt, __('{0} linha(s) alteradas', [marcadas.value.length])).then(() => { marcadas.value = []; });
+          guardar(alt, __('{0} linha(s) alteradas', [nomes.length])).then(() => { marcadas.value = []; });
         };
         if (campo === 'pre_avaliacao') pedirMotivo(valor).then(fazer).catch(() => {});
         else fazer(null);
@@ -1079,7 +1087,7 @@ function createTurmasApp() {
         PEND, pd, escolha, marcadasP, buscaP, turmasDaFase, faseDe, projeccao, pendVis, gruposP, comEscolha,
         marcarGrupo, mudarEscolha, alocarLista, data,
         lista, ano, aCarregar, busca, filtroEstado, filtroFase, filtroLocal, sel, t, buscaT, marcadas, verHistorico,
-        PAUTA, RENOV, ESTADOS, fases, locais, turmasVis, grupos, somaCatecumenos, achados, curto,
+        PAUTA, RENOV, naoRenova, ESTADOS, fases, locais, turmasVis, grupos, somaCatecumenos, achados, curto,
         T, C, activas, historico, todasMarcadas, marcarTodas, idadeTipica,
         carregarLista, recarregar, abrir, fechar, seguirRota, mudar, mudarPauta, emMassa, editarLinha,
         editarTurma, novaTurma, formulario, adicionar, moverMarcadas, sairMarcadas, corrigir, imprimir,

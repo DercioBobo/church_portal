@@ -14,6 +14,7 @@ from frappe import _
 from frappe.utils import cint, strip_html
 
 from portal.catequese.catecumeno_reactivar import PREFIXOS_HISTORICO
+from portal.catequese.renovacao import RENOVADO
 
 # sacramento → (campo no Catecúmeno, campo da data, artigo, ícone)
 SACRAMENTOS = {
@@ -93,7 +94,9 @@ def _turmas(cat, apuradas):
             "avaliacao": l.pre_avaliacao or "",
             "motivo": (motivo or "").strip(),
             "faltas": cint(l.nr_de_faltas),
-            "renovacao": l.renovacao if l.renovacao in ("Sim", "Não", "Isento") else "",
+            # a um desistente não se pede renovação: só se mostra se a fez
+            "renovacao": l.renovacao if l.renovacao in RENOVADO or (
+                l.renovacao == "Não" and l.pre_avaliacao != "Desistente") else "",
             "ficha": cint(l.ficha_de_catecumeno),
             "desceu": cint(l.transita_automatico),
             "observacoes": (l.observacoes or "").strip(),

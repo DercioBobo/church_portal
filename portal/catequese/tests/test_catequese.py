@@ -1519,6 +1519,8 @@ class TestRenovacao(BaseCatequese):
         # o desistente não conta como esperado
         self.assertEqual((x["esperados"], x["renovados"], x["isentos"], x["valor"]), (3, 2, 1, 500))
         self.assertIn(cs[2].name, {r.catecumeno for r in get_dados("2601")["por_renovar"]})
+        self.assertNotIn(cs[3].name, {r.catecumeno for r in get_dados("2601")["por_renovar"]})
+        self.assertIn("Desistente", frappe.get_meta("Turma Catecumenos").get_field("renovacao").depends_on or "")
 
         # turmas da fase do Crisma e crismados não renovam
         fase("_Teste Fase Crisma Final", fase_de_sacramento=1, sacramento="Crisma")

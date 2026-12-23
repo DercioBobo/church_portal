@@ -141,7 +141,7 @@ function createPreAvaliacoesApp() {
                       <span class="pa-alunos-res">
                         <span v-if="r.pre_avaliacao" class="pa-chip" :class="[classe(r.pre_avaliacao), { 'pa-com-motivo': motivo(r) }]" :title="dica(r)">{{ r.pre_avaliacao }}</span>
                         <span v-else class="pa-chip falta">—</span>
-                        <span v-if="r.renovacao" class="pa-chip" :title="'Renovação: ' + r.renovacao">renov. {{ r.renovacao }}</span>
+                        <span v-if="r.renovacao && !(r.pre_avaliacao === 'Desistente' && r.renovacao === 'Não')" class="pa-chip" :title="'Renovação: ' + r.renovacao">renov. {{ r.renovacao }}</span>
                       </span>
                     </li>
                   </ol>
@@ -404,7 +404,8 @@ function createPreAvaliacoesApp() {
 
         const cols = [['n', 'Nº'], ['nome', 'Catecúmeno'], ['res', 'Resultado']]
           .concat(o.renovacao ? [['renov', 'Renov.']] : [], larga ? [['enc', 'Encarregado'], ['tel', 'Contacto']] : []);
-        const renov = (v) => (v === 'Sim' ? '<span class="sim">✓</span>' : v === 'Isento' ? '<span class="isento">isento</span>' : '<span class="nao">–</span>');
+        const renov = (v, pauta) => (v === 'Sim' ? '<span class="sim">✓</span>' : v === 'Isento' ? '<span class="isento">isento</span>'
+          : pauta === 'Desistente' ? '' : '<span class="nao">–</span>');
         const CLASSE = { Transita: 't', Permanece: 'p', Desistente: 'd' };
         const resultado = (v) => (v ? `<span class="r-${CLASSE[v]}">${e(v)}</span>` : '<span class="r-falta"></span>');  // linha em branco para escrever à mão
 
@@ -415,7 +416,7 @@ function createPreAvaliacoesApp() {
             <td class="n">${inicio + i + 1}</td>
             <td class="nome">${e(r.catecumeno)}</td>
             <td class="res">${resultado(r.pre_avaliacao)}</td>
-            ${o.renovacao ? `<td class="renov">${renov(r.renovacao)}</td>` : ''}
+            ${o.renovacao ? `<td class="renov">${renov(r.renovacao, r.pre_avaliacao)}</td>` : ''}
             ${larga ? `<td class="enc">${e(r.encarregado || '')}</td><td class="tel">${e(r.contacto || '')}</td>` : ''}
           </tr>`).join('')}</tbody></table>`;
 
