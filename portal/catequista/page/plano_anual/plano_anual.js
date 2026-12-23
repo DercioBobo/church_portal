@@ -467,7 +467,8 @@ function createPlanoAnualApp() {
           @dragleave="onDragLeave(group.key)"
           @drop.prevent="onDrop(group.key)"
         >
-          <div v-if="quickAdd.groupKey === group.key" class="pa-quick-add-card" @click.stop data-no-print>
+          <template v-for="act in linhasDe(group)" :key="act.name">
+          <div v-if="act._quick" class="pa-quick-add-card" @click.stop data-no-print>
             <input
               class="pa-quick-add-name"
               type="text"
@@ -491,7 +492,7 @@ function createPlanoAnualApp() {
               <div v-if="quickAddSaving" class="pa-spinner" style="width:11px;height:11px;border-top-color:#fff;border-color:rgba(255,255,255,0.3)"></div>
               <svg v-else width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>
             </button>
-            <button class="pa-btn pa-btn-ghost pa-btn-sm pa-quick-add-full" @click="openNewActivity(quickAdd.groupKey); cancelQuickAdd()" :disabled="quickAddSaving" title="Abrir formulário completo">
+            <button class="pa-btn pa-btn-ghost pa-btn-sm pa-quick-add-full" @click="quickAddToForm" :disabled="quickAddSaving" title="Abrir formulário completo">
               <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><polyline points="16 4 20 4 20 8"/><line x1="10" y1="14" x2="20" y2="4"/></svg>
               Formulário
             </button>
@@ -500,7 +501,7 @@ function createPlanoAnualApp() {
             </button>
           </div>
           <div
-            v-for="act in group.items" :key="act.name"
+            v-else
             class="pa-card"
             :class="{ overdue: isOverdue(act), dragging: dragItem === act.name, 'drag-target': dragTarget === act.name, selected: selected.has(act.name), 'pa-card-just-moved': justMovedCard === act.name, 'pa-card-retiro': act._is_retiro }"
             :style="cardStyle(act)"
@@ -542,7 +543,13 @@ function createPlanoAnualApp() {
               <span v-if="isOverdue(act)" class="pa-overdue-tag">⚠ Vencida</span>
               <span v-if="act.notas_execucao" class="pa-notes-indicator" :title="act.notas_execucao" style="padding:1px 5px">📝</span>
             </div>
+            <button type="button" class="pa-card-add" @click.stop="openQuickAddAfter(group.key, act)" data-no-print
+              :title="act.data ? 'Adicionar actividade a seguir (' + formatDate(act.data) + ')' : 'Adicionar actividade a seguir'">+</button>
           </div>
+          </template>
+          <button v-if="!(quickAdd.groupKey === group.key && quickAdd.pos === 'fim')" type="button" class="pa-add-fim" @click="openQuickAddEnd(group)" data-no-print>
+            + {{ rotuloAddFim(group) }}
+          </button>
           <div v-if="group.items.length === 0 && quickAdd.groupKey !== group.key" class="pa-empty">Sem actividades — clique em Adicionar</div>
         </div>
       </div>
@@ -593,7 +600,8 @@ function createPlanoAnualApp() {
                   </button>
                 </td>
               </tr>
-              <tr v-if="quickAdd.groupKey === group.key" v-show="!isCollapsed(group.key)" class="pa-quick-add-row" data-no-print>
+              <template v-for="act in linhasDe(group)" :key="act.name">
+              <tr v-if="act._quick" v-show="!isCollapsed(group.key)" class="pa-quick-add-row" data-no-print>
                 <td colspan="3"></td>
                 <td style="padding:5px 8px">
                   <input
@@ -626,7 +634,7 @@ function createPlanoAnualApp() {
                       <svg v-else width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>
                       Guardar
                     </button>
-                    <button class="pa-btn pa-btn-ghost pa-btn-sm pa-quick-add-full" @click="openNewActivity(quickAdd.groupKey); cancelQuickAdd()" :disabled="quickAddSaving">
+                    <button class="pa-btn pa-btn-ghost pa-btn-sm pa-quick-add-full" @click="quickAddToForm" :disabled="quickAddSaving">
                       <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><polyline points="16 4 20 4 20 8"/><line x1="10" y1="14" x2="20" y2="4"/></svg>
                       Formulário
                     </button>
@@ -635,7 +643,7 @@ function createPlanoAnualApp() {
                   </div>
                 </td>
               </tr>
-              <tr v-for="(act, i) in group.items" :key="act.name"
+              <tr v-else
                 v-show="!isCollapsed(group.key)"
                 :class="{ 'pa-row-overdue': isOverdue(act), 'pa-row-selected': selected.has(act.name), 'pa-row-flashing': flashingRow === act.name, 'pa-row-drag-over': dragOverRow === act.name, 'pa-row-retiro': act._is_retiro }"
                 :draggable="!act._is_retiro"
@@ -652,7 +660,11 @@ function createPlanoAnualApp() {
                 <td data-no-print @click.stop style="text-align:center;padding:0 8px">
                   <input v-if="!act._is_retiro" type="checkbox" class="pa-table-check" :checked="selected.has(act.name)" @change.stop="toggleSelect(act.name)">
                 </td>
-                <td class="pa-list-num">{{ i + 1 }}</td>
+                <td class="pa-list-num">
+                  <span class="pa-list-n">{{ group.items.indexOf(act) + 1 }}</span>
+                  <button type="button" class="pa-row-add" @click.stop="openQuickAddAfter(group.key, act)" data-no-print
+                    :title="act.data ? 'Adicionar actividade a seguir (' + formatDate(act.data) + ')' : 'Adicionar actividade a seguir'">+</button>
+                </td>
                 <td>
                   <span class="pa-list-act-name">{{ act.actividade }}</span><span v-if="act.organizador && act.organizador !== 'Paróquia'" class="pa-org-tag" :title="'Organizado por ' + act.organizador">{{ act.organizador }}</span><span v-if="act.a_confirmar" class="pa-conf-tag" title="Data a confirmar com o organizador">a confirmar</span><span v-if="act.so_este_ano" class="pa-extra-tag" title="Extraordinária: não se repete">só este ano</span>
                   <span v-if="isOverdue(act)" class="pa-list-overdue-tag">⚠ Vencida</span>
@@ -680,6 +692,10 @@ function createPlanoAnualApp() {
                     :title="act._is_retiro ? act.estado : 'Alterar estado'"
                     :style="act._is_retiro ? 'cursor:default' : ''">{{ act.estado }}</span>
                 </td>
+              </tr>
+              </template>
+              <tr v-if="!(quickAdd.groupKey === group.key && quickAdd.pos === 'fim')" v-show="!isCollapsed(group.key)" class="pa-list-add-row" data-no-print>
+                <td colspan="10"><button type="button" class="pa-add-fim" @click="openQuickAddEnd(group)">+ {{ rotuloAddFim(group) }}</button></td>
               </tr>
             </template>
           </tbody>
@@ -726,7 +742,7 @@ function createPlanoAnualApp() {
             <span v-if="isCurrentMonth(month.key)" class="pa-month-now-badge">Agora</span>
             <div style="flex:1"></div>
             <span v-if="month.actCount" class="pa-cal-month-count">{{ month.actCount }} act.</span>
-            <button class="pa-month-add" @click="openQuickAdd(month.key)" data-no-print>
+            <button class="pa-month-add" @click="openNewActivity(month.key)" data-no-print>
               <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
               Adicionar
             </button>
@@ -775,7 +791,7 @@ function createPlanoAnualApp() {
             <span v-if="calCurrentMonthData.actCount" class="pa-cal-month-count">
               {{ calCurrentMonthData.actCount }} actividade{{ calCurrentMonthData.actCount !== 1 ? 's' : '' }}
             </span>
-            <button class="pa-month-add" @click="openQuickAdd(calCurrentMonthData.key)" data-no-print>
+            <button class="pa-month-add" @click="openNewActivity(calCurrentMonthData.key)" data-no-print>
               <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
               Adicionar
             </button>
@@ -1856,20 +1872,49 @@ function createPlanoAnualApp() {
       const duplicating = ref(false);
 
       // ── Quick inline add ─────────────────────────────────────────────────
-      const quickAdd        = reactive({ groupKey: null, name: '', date: '' });
+      const quickAdd        = reactive({ groupKey: null, pos: 'topo', name: '', date: '' });
       const quickAddSaving  = ref(false);
 
-      function openQuickAdd(groupKey) {
+      // pos: 'topo' | 'fim' do mês, ou o name da actividade a seguir à qual se escreve
+      function openQuickAdd(groupKey, pos = 'topo', date = '') {
+        if (quickAddSaving.value) return;
+        if (isCollapsed(groupKey)) toggleCollapse(groupKey);   // mês recolhido: a linha ficava escondida
         quickAdd.groupKey = groupKey;
+        quickAdd.pos      = pos;
         quickAdd.name     = '';
-        quickAdd.date     = groupKey && groupKey !== '__nodate__' ? groupKey + '-01' : '';
+        quickAdd.date     = date || (groupKey && groupKey !== '__nodate__' ? groupKey + '-01' : '');
         nextTick(() => {
           const el = document.querySelector('.pa-quick-add-name');
           if (el) el.focus();
         });
       }
+      // A data sugerida é a da actividade ao lado, para a nova ficar no mesmo sítio da lista
+      function openQuickAddAfter(groupKey, act) { openQuickAdd(groupKey, act.name, act.data); }
+      function openQuickAddEnd(group) {
+        const ultima = group.items[group.items.length - 1];
+        openQuickAdd(group.key, 'fim', ultima && ultima.data);
+      }
+      const rotuloAddFim = (group) => (group.key === '__nodate__' ? 'Adicionar sem data' : 'Adicionar em ' + group.label);
+
+      // Actividades do mês com a linha de escrita rápida no sítio onde foi aberta
+      const QUICK_ROW = { _quick: true, name: '__quick__' };
+      function linhasDe(group) {
+        if (quickAdd.groupKey !== group.key) return group.items;
+        const ls = [...group.items];
+        const i = ls.findIndex(a => a.name === quickAdd.pos);
+        ls.splice(quickAdd.pos === 'topo' ? 0 : i >= 0 ? i + 1 : ls.length, 0, QUICK_ROW);
+        return ls;
+      }
+      function quickAddToForm() {
+        const { groupKey, name, date } = quickAdd;
+        cancelQuickAdd();
+        openNewActivity(groupKey);
+        form.actividade = name;
+        form.data       = date;
+      }
       function cancelQuickAdd() {
         quickAdd.groupKey = null;
+        quickAdd.pos      = 'topo';
         quickAdd.name     = '';
         quickAdd.date     = '';
       }
@@ -2596,7 +2641,7 @@ function createPlanoAnualApp() {
         TIP_PALETTE, showTipForm, savingTip, newTip, newTipInput,
         toggleTipForm, cancelTipForm, saveTipologia,
         // Quick inline add
-        quickAdd, quickAddSaving, openQuickAdd, cancelQuickAdd, saveQuickAdd,
+        quickAdd, quickAddSaving, openQuickAdd, openQuickAddAfter, openQuickAddEnd, rotuloAddFim, linhasDe, quickAddToForm, cancelQuickAdd, saveQuickAdd,
         // Copy year modal
         copyModal, openCopyYearModal, closeCopyYearModal, confirmCopyYear,
         // Calendar subscription

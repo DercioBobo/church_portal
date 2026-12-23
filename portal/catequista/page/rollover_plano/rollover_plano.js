@@ -194,7 +194,11 @@ function createRolloverApp() {
             <tr v-for="l in g.linhas" :key="l._k"
                 :class="{ choque: l.data && choques.has(l.data), sel: seleccionadas.includes(l._k) }">
               <template v-if="!finalizada">
-                <td class="c-sel"><input type="checkbox" class="rp-sel" :checked="seleccionadas.includes(l._k)" @change="toggle(l)"></td>
+                <td class="c-sel">
+                  <button type="button" class="rp-add-linha" @click="adicionar(g.chave, l.data)"
+                          :title="l.data ? 'Nova actividade a seguir (' + dia(l.data) + ', ' + curta(l.data) + ')' : 'Nova actividade sem data'">+</button>
+                  <input type="checkbox" class="rp-sel" :checked="seleccionadas.includes(l._k)" @change="toggle(l)">
+                </td>
                 <td class="c-data">
                   <input type="date" :value="l.data" :class="{ tentativa: l.a_confirmar }" @blur="definirData(l, $event)"
                          @keydown.enter.prevent="$event.target.blur()" title="A linha muda de mês ao sair do campo">
@@ -258,6 +262,9 @@ function createRolloverApp() {
           </tbody>
         </table>
       </div>
+      <button v-if="!finalizada" type="button" class="rp-add-fim" @click="adicionar(g.chave, g.linhas[g.linhas.length - 1].data)">
+        + {{ g.chave < 12 ? 'Adicionar em ' + g.titulo : 'Adicionar sem data' }}
+      </button>
     </section>
 
     <section v-if="naoCopiadas.length" class="rp-mes rp-nao-copiadas">
@@ -281,7 +288,7 @@ function createRolloverApp() {
     </section>
 
     <div v-if="!finalizada" class="rp-add">
-      <button class="rp-btn" @click="adicionar">+ Adicionar actividade</button>
+      <button class="rp-btn" @click="adicionar()">+ Adicionar actividade</button>
     </div>
 
     <aside v-if="painel" class="rp-painel" @keydown.esc="fecharPainel">
@@ -529,9 +536,10 @@ function createRolloverApp() {
         return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
       }
 
-      // mes: 0–11 para criar já nesse mês; 12 ou vazio = sem data
-      async function adicionar(mes) {
-        const l = { _k: ++rpChave, origem: 'Nova', data: mes != null && mes < 12 ? primeiroSabado(mes) : '',
+      // mes: 0–11 para criar já nesse mês; 12 ou vazio = sem data.
+      // data: a da actividade ao lado (a nova fica a seguir a ela); sem isso, o primeiro sábado do mês.
+      async function adicionar(mes, data) {
+        const l = { _k: ++rpChave, origem: 'Nova', data: data || (mes != null && mes < 12 ? primeiroSabado(mes) : ''),
                     data_fim: '', actividade: '', tipologia: '', local: '', orador: '', orcamento: '', notas: '',
                     organizador: 'Paróquia', a_confirmar: 0, so_este_ano: 0, incluir: 1 };
         // a nova linha tem de aparecer mesmo com pesquisa ou filtro activos

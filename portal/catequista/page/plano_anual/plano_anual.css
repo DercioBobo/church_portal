@@ -1829,3 +1829,32 @@ a.pa-btn-dupe, a.pa-btn-dupe:hover { text-decoration: none; }
 .pa-org-tag { background: rgba(79, 70, 229, 0.1); color: #4f46e5; }
 .pa-conf-tag { background: rgba(217, 119, 6, 0.12); color: #b45309; border: 1px dashed #d97706; }
 .pa-extra-tag { background: rgba(100, 116, 139, 0.14); color: #475569; }
+
+/* ── Adicionar no fim do mês e ao lado de cada actividade ────────────────── */
+.pa-add-fim {
+  padding: 5px 10px; border: 1px dashed transparent; border-radius: 6px; background: none;
+  color: #6b7280; font-size: 0.77rem; font-weight: 600; text-align: left; cursor: pointer;
+}
+.pa-add-fim:hover, .pa-add-fim:focus-visible { border-color: #a5b4fc; background: #eef2ff; color: #4f46e5; }
+.pa-cards > .pa-add-fim { grid-column: 1 / -1; justify-self: start; }
+.pa-list-table .pa-list-add-row td { padding: 3px 12px; }
+.pa-list-table tbody tr.pa-list-add-row:hover td { background: #fff; cursor: default; }
+
+.pa-row-add, .pa-card-add {
+  width: 20px; height: 20px; padding: 0; border: 0; border-radius: 50%;
+  background: #6366f1; color: #fff; font-size: 0.95rem; font-weight: 700; line-height: 20px; text-align: center; cursor: pointer;
+}
+.pa-row-add:hover, .pa-card-add:hover { background: #4338ca; }
+/* lista: o + aparece no lugar do número (sobreposto, para a coluna não mexer) */
+.pa-list-num { position: relative; }
+.pa-row-add { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); opacity: 0; }
+.pa-list-table tr:hover .pa-row-add, .pa-row-add:focus-visible { opacity: 1; }
+.pa-list-table tr:hover .pa-list-n, .pa-list-num:focus-within .pa-list-n { visibility: hidden; }
+.pa-card-add { position: absolute; right: 8px; bottom: 7px; opacity: 0; }
+.pa-card:hover .pa-card-add, .pa-card-add:focus-visible { opacity: 1; }
+/* ecrã táctil: não há "passar o rato"; usa-se o botão no fim do mês */
+@media (hover: none) {
+  .pa-row-add, .pa-card-add { display: none; }
+  .pa-list-table tr:hover .pa-list-n { visibility: visible; }
+}
+@media print { .pa-add-fim, .pa-row-add, .pa-card-add { display: none; } }

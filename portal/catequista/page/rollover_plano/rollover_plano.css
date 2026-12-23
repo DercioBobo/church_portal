@@ -260,3 +260,18 @@
 }
 .rp-input:focus { border-color: var(--rp-accent); box-shadow: 0 0 0 3px var(--rp-accent-soft); }
 .rp-chip .ch-orc { color: #15803d; font-size: 0.62rem; }
+
+/* ── Adicionar ao lado de cada actividade e no fim do mês ────────────────── */
+.rp-table .c-sel { width: 60px; white-space: nowrap; }
+.rp-add-linha {
+  width: 20px; height: 20px; margin: 7px 4px 0 0; padding: 0; border: 0; border-radius: 50%; vertical-align: top;
+  background: var(--rp-accent); color: #fff; font-size: 0.95rem; font-weight: 700; line-height: 20px; cursor: pointer; opacity: 0;
+}
+.rp-table tr:hover .rp-add-linha, .rp-add-linha:focus-visible { opacity: 1; }
+.rp-add-linha:hover { filter: brightness(1.15); }
+.rp-add-fim {
+  margin-top: 6px; padding: 5px 10px; border: 1px dashed transparent; border-radius: 6px; background: none;
+  color: var(--rp-muted); font-size: 0.78rem; font-weight: 600; cursor: pointer;
+}
+.rp-add-fim:hover, .rp-add-fim:focus-visible { border-color: var(--rp-accent); color: var(--rp-accent); background: var(--rp-accent-soft); }
+@media (hover: none) { .rp-add-linha { opacity: 1; } }
