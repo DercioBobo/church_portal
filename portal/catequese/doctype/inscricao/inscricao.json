@@ -68,6 +68,7 @@
    "options": "\nAssunção\nSanta Ana"
   },
   {
+   "collapsible": 1,
    "fieldname": "sec_pais",
    "fieldtype": "Section Break",
    "label": "Pais"
@@ -1561,7 +1562,7 @@
  "links": [],
  "make_attachments_public": 0,
  "max_attachments": 0,
- "modified": "2026-12-23 23:30:00.000000",
+ "modified": "2026-12-23 23:45:00.000000",
  "modified_by": "Administrator",
  "module": "Catequese",
  "name": "Inscricao",
