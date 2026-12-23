@@ -115,6 +115,92 @@ class TestInscricao(BaseCatequese):
         obs = frappe.db.get_value("Catecumeno", "_Teste Insc Transf", "observacoes")
         self.assertIn("São José", obs)
 
+    def test_ficha_leva_os_pais_e_a_ficha_entregue(self):
+        self.inscricao("_Teste Insc Pais", nome_da_mae="Mãe Teste", contacto_da_mae="841111111", ficha_de_catecumenato=1).submit()
+        c = frappe.get_doc("Catecumeno", "_Teste Insc Pais")
+        self.assertEqual((c.nome_da_mae, c.contacto_da_mae, c.ficha_de_catecumeno), ("Mãe Teste", "841111111", 1))
+        self.assertEqual(c.comunidade, "Assunção")   # por omissão, a sede
+        self.inscricao("_Teste Insc Santa Ana", comunidade="Santa Ana").submit()
+        self.assertEqual(frappe.db.get_value("Catecumeno", "_Teste Insc Santa Ana", "comunidade"), "Santa Ana")
+
+    def test_ficha_online(self):
+        from portal.catequese.inscricao_online import registar
+        from portal.catequese.page.inscricoes_online.inscricoes_online import confirmar, definir, get_dados
+
+        familia = {"nome": "ANA TESTE", "relacao": "Mãe", "contacto": "+258 84 111 2222", "residencia": "Liberdade", "pai": "Rui Teste"}
+        filho = {"nome": "teste online dos santos", "sexo": "Masculino", "nascimento": "2016-05-01", "baptismo": True}
+        irma = {"nome": "Teste Online Irmã", "sexo": "Feminino", "nascimento": "2014-02-03", "transferencia": True, "paroquia": "São José"}
+        ficha = {"familia": familia, "pessoas": [filho, irma]}
+
+        definir(aberta=0)
+        self.assertRaises(frappe.ValidationError, registar, ficha)
+        definir(aberta=1)
+        antes = frappe.db.count("Inscricao")
+        feitas = registar(ficha)["inscricoes"]
+        self.assertEqual([x["nome"] for x in feitas], ["Teste Online dos Santos", "Teste Online Irmã"])
+
+        i, j = (frappe.get_doc("Inscricao", x["numero"]) for x in feitas)
+        self.assertEqual((i.docstatus, i.online, i.contacto, i.encarregado, i.nome_da_mae, i.nome_do_pai),
+                         (0, 1, "841112222", "Ana Teste", "Ana Teste", "Rui Teste"))
+        self.assertEqual((j.transferencia, j.nova_inscricao, j.fase or None), (1, 0, None))
+        self.assertFalse(frappe.db.exists("Catecumeno", i.nome_completo))   # só a coordenação é que confirma
+
+        confirmar(i.name, FASE_A)
+        c = frappe.get_doc("Catecumeno", i.nome_completo)
+        self.assertEqual((c.status, c.fase, c.baptismo, c.nome_da_mae), ("Pendente", FASE_A, 1, "Ana Teste"))
+        self.assertNotIn(i.name, {f.name for f in get_dados()["fichas"]})
+        self.assertRaises(frappe.ValidationError, confirmar, i.name, FASE_A)
+
+        # a mesma pessoa outra vez: entra (não se diz nada à família), mas a coordenação vê o aviso
+        outra = registar({"familia": familia, "pessoas": [filho]})["inscricoes"][0]["numero"]
+        r = next(f for f in get_dados()["fichas"] if f.name == outra).repetidos
+        self.assertEqual([(x["nome"], x["igual"]) for x in r], [(c.name, True)])
+
+        for mau in ({"nome": "SóUm"}, {"sexo": ""}, {"nascimento": "2016-02-31"}, {"nascimento": "2090-01-01"}):
+            self.assertRaises(frappe.ValidationError, registar, {"familia": familia, "pessoas": [dict(filho, **mau)]})
+        self.assertRaises(frappe.ValidationError, registar, {"familia": dict(familia, contacto="123"), "pessoas": [filho]})
+        self.assertEqual(frappe.db.count("Inscricao"), antes + 3)
+
+    def test_coordenador_faz_a_recepcao(self):
+        from portal.catequese.inscricao_online import registar
+        from portal.catequese.page.inscricoes_online import inscricoes_online as pagina
+
+        def utilizador(email, papel):
+            if not frappe.db.exists("User", email):
+                frappe.get_doc({"doctype": "User", "email": email, "first_name": "_Teste", "send_welcome_email": 0,
+                                "roles": [{"role": papel}]}).insert(ignore_permissions=True)
+            return email
+
+        pagina.definir(aberta=1)
+        t = turma(FASE_A)
+        numeros = [x["numero"] for x in registar({
+            "familia": {"nome": "Ana Teste", "relacao": "Mãe", "contacto": "841112222", "residencia": "x"},
+            "pessoas": [{"nome": f"_Teste Coord {n}".strip("_"), "sexo": "Feminino", "nascimento": "2015-01-01"}
+                        for n in ("Um", "Dois")]})["inscricoes"]]
+        try:
+            frappe.set_user(utilizador("teste.catequista.recepcao@example.com", "Catequista"))
+            self.assertRaises(frappe.PermissionError, pagina.get_dados)
+            self.assertRaises(frappe.PermissionError, pagina.confirmar, numeros[0], FASE_A)
+
+            frappe.set_user("Administrator")
+            frappe.set_user(utilizador("teste.coordenador.recepcao@example.com", "Coordenador Catequese"))
+            self.assertTrue(set(numeros) <= {f.name for f in pagina.get_dados()["fichas"]})
+            pagina.guardar(numeros[0], {"comunidade": "Santa Ana"})
+            pagina.recusar(numeros[1])
+        finally:
+            frappe.set_user("Administrator")
+        t.ano_lectivo = frappe.db.get_value("Inscricao", numeros[0], "ano_lectivo")
+        frappe.db.set_value("Turma", t.name, "ano_lectivo", t.ano_lectivo)
+        try:
+            frappe.set_user("teste.coordenador.recepcao@example.com")
+            pagina.confirmar(numeros[0], FASE_A, t.name)
+        finally:
+            frappe.set_user("Administrator")
+        c = frappe.get_doc("Catecumeno", "Teste Coord Um")
+        self.assertEqual((c.turma, c.comunidade), (t.name, "Santa Ana"))
+        self.assertIn(c.name, nomes_na_turma(t.name))
+        self.assertFalse(frappe.db.exists("Inscricao", numeros[1]))
+
     def test_duplicado_e_recusado(self):
         catecumeno("_Teste Insc Duplicado")
         insc = self.inscricao("_Teste Insc Duplicado")

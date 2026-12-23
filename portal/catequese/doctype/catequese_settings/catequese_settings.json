@@ -17,6 +17,9 @@
   "ano_inscricoes",
   "cb_ano",
   "ano_html",
+  "sec_inscricao_online",
+  "inscricao_online_aberta",
+  "inscricao_online_mensagem",
   "tab_turmas",
   "tamanho_minimo",
   "tamanho_ideal",
@@ -78,6 +81,24 @@
   "pauta_aviso"
  ],
  "fields": [
+  {
+   "fieldname": "sec_inscricao_online",
+   "fieldtype": "Section Break",
+   "label": "Ficha de inscrição online (/inscricao)"
+  },
+  {
+   "default": "0",
+   "description": "Liga-se e desliga-se também na página Recepção de Inscrições.",
+   "fieldname": "inscricao_online_aberta",
+   "fieldtype": "Check",
+   "label": "Ficha online aberta"
+  },
+  {
+   "description": "Aparece à família depois de enviar: documentos a entregar, onde e quando.",
+   "fieldname": "inscricao_online_mensagem",
+   "fieldtype": "Small Text",
+   "label": "Mensagem final"
+  },
   {
    "fieldname": "tab_geral",
    "fieldtype": "Tab Break",
@@ -498,7 +519,7 @@
  ],
  "issingle": 1,
  "links": [],
- "modified": "2026-12-20 10:00:00.000000",
+ "modified": "2026-12-23 23:30:00.000000",
  "modified_by": "Administrator",
  "module": "Catequese",
  "name": "Catequese Settings",

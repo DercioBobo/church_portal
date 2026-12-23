@@ -24,7 +24,7 @@ PROGRESSAO_FASES = {
 REGRAS_IDADE_FASE = [
     (7, 11, "1ª Fase"),
     (12, 25, "Pré-catecumenato"),
-    (26, 99, "Iniciao Adultos"),
+    (26, 99, "Iniciacao de Adultos"),
 ]
 
 

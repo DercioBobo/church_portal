@@ -35,6 +35,10 @@ PAGINAS = {
         "icone": "📋", "grupo": "Sacramentos", "ordem": 2,
         "descricao": "Preparação do sacramento: fichas, pagamentos, dia e situação de cada candidato numa só tabela.",
     },
+    "inscricoes-online": {
+        "icone": "🧾", "grupo": "Ano lectivo", "ordem": 1.5,
+        "descricao": "A família preenche a ficha no telemóvel (código QR) ou aqui; aparece na lista para confirmar.",
+    },
     "receber-fichas": {
         "icone": "🗂️", "grupo": "Ano lectivo", "ordem": 2,
         "descricao": "O encarregado entrega a ficha: escreve-se o nome, Enter, fica marcada.",

@@ -27,6 +27,8 @@ PADROES = {
     "palavras_arquidiocese": "Arquidiocese, Arquidiocesano, Arquidiocesana",
     "rollover_copiar_extraordinarias": 0,
     "valor_renovacao": 0,
+    "inscricao_online_aberta": 0,
+    "inscricao_online_mensagem": "Mostre este número à coordenação da catequese.",
     "motivos_permanencia": "Falta de comparência\nNunca apareceu\nMuitas faltas\nNão sabe as orações\nIdade",
     "motivos_desistencia": "Nunca apareceu\nFalta de comparência\nMudou de residência\nMudou de paróquia\nNão quer continuar",
 }

@@ -2,7 +2,7 @@ import frappe
 from frappe.model.document import Document
 from frappe.model.naming import make_autoname
 
-from portal.catequese.utils import ano_inscricoes
+from portal.catequese.utils import ano_inscricoes, definicao
 
 
 class Inscricao(Document):
@@ -16,6 +16,8 @@ class Inscricao(Document):
 
     def validate(self):
         self._definir_ano()
+        if not self.get("comunidade"):
+            self.comunidade = definicao("comunidade_sede")
         if self.get("turma"):
             ano_turma = frappe.db.get_value("Turma", self.turma, "ano_lectivo")
             if self.ano_lectivo and ano_turma and str(ano_turma) != str(self.ano_lectivo):
@@ -45,9 +47,12 @@ class Inscricao(Document):
         c.contacto = self.get("contacto")
         c.fase = self.get("fase")
         c.observacoes = self.get("observacoes")
-        c.ficha_de_catecumenato = self.get("ficha_de_catecumenato")
+        c.ficha_de_catecumeno = self.get("ficha_de_catecumenato")   # nos dois DocTypes o nome é diferente
         c.residencia = self.get("residencia")
+        c.comunidade = self.get("comunidade") or definicao("comunidade_sede")
         c.nucleo = self.get("nucleo")
+        for campo in ("nome_do_pai", "contacto_do_pai", "nome_da_mae", "contacto_da_mae"):
+            c.set(campo, self.get(campo))
 
         if self.get("turma"):
             c.turma = self.turma
@@ -72,7 +77,9 @@ class Inscricao(Document):
                    f"(Fase: {self.get('fase_que_frequentava') or '-'})")
             c.observacoes = f"{obs}\n\n{c.observacoes}" if c.observacoes else obs
 
-        c.insert()
+        # submetida pela Recepção de Inscrições: a permissão já foi verificada na página
+        sem_verificar = self.flags.ignore_permissions or None
+        c.insert(ignore_permissions=sem_verificar)
 
         if self.get("turma"):
             turma = frappe.get_doc("Turma", self.turma)
@@ -87,7 +94,7 @@ class Inscricao(Document):
                 "sexo": self.get("sexo"),
                 "estado": "Activo",
             })
-            turma.save()
+            turma.save(ignore_permissions=sem_verificar)
             frappe.msgprint(f"Catecúmeno '{nome}' criado e adicionado à turma '{self.turma}'.")
         else:
             frappe.msgprint(

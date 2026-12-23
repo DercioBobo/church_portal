@@ -33,6 +33,7 @@
   "sexo",
   "amended_from",
   "residencia",
+  "comunidade",
   "column_break_xipl",
   "data_de_nascimento",
   "idade",
@@ -47,11 +48,64 @@
   "column_break_ketj",
   "fase",
   "turma",
+  "sec_pais",
+  "nome_do_pai",
+  "contacto_do_pai",
+  "cb_pais",
+  "nome_da_mae",
+  "contacto_da_mae",
   "section_break_vupb",
   "observacoes",
+  "online",
   "naming_series"
  ],
  "fields": [
+  {
+   "description": "Vazio = a comunidade sede (Catequese Settings).",
+   "fieldname": "comunidade",
+   "fieldtype": "Select",
+   "label": "Comunidade",
+   "options": "\nAssunção\nSanta Ana"
+  },
+  {
+   "fieldname": "sec_pais",
+   "fieldtype": "Section Break",
+   "label": "Pais"
+  },
+  {
+   "fieldname": "nome_do_pai",
+   "fieldtype": "Data",
+   "label": "Nome do Pai"
+  },
+  {
+   "fieldname": "contacto_do_pai",
+   "fieldtype": "Data",
+   "label": "Contacto do Pai"
+  },
+  {
+   "fieldname": "cb_pais",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "nome_da_mae",
+   "fieldtype": "Data",
+   "label": "Nome da Mãe"
+  },
+  {
+   "fieldname": "contacto_da_mae",
+   "fieldtype": "Data",
+   "label": "Contacto da Mãe"
+  },
+  {
+   "default": "0",
+   "description": "Ficha recebida pela página /inscricao (ver Recepção de Inscrições).",
+   "fieldname": "online",
+   "fieldtype": "Check",
+   "in_standard_filter": 1,
+   "label": "Preenchida pela família",
+   "no_copy": 1,
+   "read_only": 1
+  },
   {
    "fieldname": "column_break_ano",
    "fieldtype": "Column Break"
@@ -1507,7 +1561,7 @@
  "links": [],
  "make_attachments_public": 0,
  "max_attachments": 0,
- "modified": "2026-12-17 10:00:00.000000",
+ "modified": "2026-12-23 23:30:00.000000",
  "modified_by": "Administrator",
  "module": "Catequese",
  "name": "Inscricao",
