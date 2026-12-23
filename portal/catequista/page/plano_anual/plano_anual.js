@@ -1937,12 +1937,7 @@ function createPlanoAnualApp() {
           const saved = await api('create_actividade', { data_json: JSON.stringify(payload) });
           actividades.value.push(saved);
           toast('Actividade adicionada', 'success');
-          // Stay open for rapid entry — clear name, keep date
-          quickAdd.name = '';
-          nextTick(() => {
-            const el = document.querySelector('.pa-quick-add-name');
-            if (el) el.focus();
-          });
+          cancelQuickAdd();   // fecha: a próxima pode ser noutro sítio (se falhar, fica aberta com o que se escreveu)
         } catch (e) {
           toast('Erro ao criar: ' + e.message, 'error');
         } finally {
