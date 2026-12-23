@@ -465,34 +465,64 @@ function cq_resumo_catecumeno(frm) {
     });
 }
 
+// Um bloco por ano lectivo (mais recente primeiro): o que aconteceu e, nos anos passados, a turma em que esteve.
+// Os dados vêm sem HTML de catecumeno_historico_api.py; aqui escapa-se tudo.
 function cq_historico_catecumeno(frm) {
     const $w = frm.fields_dict.cq_historico.$wrapper;
+    const nome = frm.doc.name;
     $w.html('<div class="cq-vazio">A carregar o histórico…</div>');
     frappe.call({
         method: 'portal.catequese.catecumeno_historico_api.get_historico_catecumeno',
-        args: { catecumeno: frm.doc.name },
+        args: { catecumeno: nome },
         callback(r) {
-            // mais recente primeiro; eventos sem data vão para o fim
-            const quando = (e) => (e.data && e.data !== 'None' ? String(e.data) : '');
-            const eventos = ((r.message && r.message.eventos) || []).slice()
-                .sort((x, y) => quando(y).localeCompare(quando(x)));
-            if (!eventos.length) {
-                $w.html('<div class="cq-vazio">Ainda não há eventos no histórico.</div>');
-                return;
-            }
-            $w.html(`<div class="cq-timeline">${eventos.map((e) => {
-                const dia = e.data && e.data !== 'None' ? frappe.datetime.str_to_user(String(e.data).split(' ')[0]) : '—';
-                return `<div class="cq-evento">
-                    <div class="cq-evento-ponto" style="border-color:${e.cor || 'var(--cq-accent)'}">${e.icone || ''}</div>
-                    <div class="cq-evento-card" style="border-left-color:${e.cor || 'var(--cq-accent)'}">
-                        <div class="cq-evento-top"><b>${e.titulo || ''}</b><span>📅 ${dia}</span></div>
-                        <div class="cq-evento-desc">${e.descricao || ''}</div>
-                    </div>
-                </div>`;
-            }).join('')}</div>`);
+            if (frm.doc.name !== nome) return;   // entretanto abriu-se outro catecúmeno
+            const h = r.message || {};
+            const anos = h.anos || [];
+            const dia = (d) => frappe.datetime.str_to_user(d);
+            const rodape = h.registado_em
+                ? `<div class="cq-hist-rodape">Registado no sistema em ${cq.esc(dia(h.registado_em))}</div>` : '';
+            $w.html((anos.map((a) => cq_historico_ano(a, dia)).join('')
+                || '<div class="cq-vazio">Ainda não há nada no histórico.</div>') + rodape);
         },
         error() {
             $w.html('<div class="cq-vazio">Não foi possível carregar o histórico.</div>');
         },
     });
+}
+
+function cq_historico_ano(a, dia) {
+    const turma = (t) => {
+        const factos = [
+            t.pauta && `Pauta: <b class="cq-hist-p-${cq.norm(t.pauta)}">${cq.esc(t.pauta)}</b>`,
+            t.estado && `Na turma: <b>${cq.esc(t.estado)}</b>`,
+            t.faltas && `Faltas: <b>${cq.esc(t.faltas)}</b>`,
+            t.renovacao && `Renovação: <b>${cq.esc(t.renovacao)}</b>`,
+            t.ficha && 'Ficha entregue',
+        ].filter(Boolean).join(' · ');
+        const notas = [t.pauta && t.motivo && 'Motivo: ' + t.motivo, t.observacoes && 'Obs.: ' + t.observacoes].filter(Boolean);
+        return `<div class="cq-hist-turma">
+            <div class="cq-hist-fase">${cq.esc(t.fase || 'Sem fase')}</div>
+            <div><a href="/app/turmas/${encodeURIComponent(t.turma)}">${cq.esc(t.turma)}</a></div>
+            ${t.catequistas ? `<div>Catequistas: ${cq.esc(t.catequistas)}</div>` : ''}
+            ${factos ? `<div>${factos}</div>` : ''}
+            ${notas.map((n) => `<div class="cq-hist-nota">${cq.esc(n)}</div>`).join('')}
+        </div>`;
+    };
+    const evento = (e) => {
+        const titulo = e.link
+            ? `<a href="${frappe.utils.get_form_link(e.link[0], e.link[1])}">${cq.esc(e.titulo)}</a>` : cq.esc(e.titulo);
+        return `<li class="cq-hist-evento t-${cq.esc(e.tipo)}">
+            <span class="cq-hist-data">${e.data ? cq.esc(dia(e.data)) : 'sem data'}</span>
+            <span class="cq-hist-icone">${cq.esc(e.icone)}</span>
+            <div><b>${titulo}</b>${e.detalhe ? ` <span class="cq-hist-detalhe">${cq.esc(e.detalhe)}</span>` : ''}
+                ${e.nota ? `<div class="cq-hist-nota">${cq.esc(e.nota)}</div>` : ''}</div>
+        </li>`;
+    };
+    return `<section class="cq-hist-ano">
+        <h4>${cq.esc(a.ano || 'Sem ano')}</h4>
+        <div class="cq-hist-corpo">
+            ${a.turmas.map(turma).join('')}
+            ${a.eventos.length ? `<ul>${a.eventos.map(evento).join('')}</ul>` : ''}
+        </div>
+    </section>`;
 }

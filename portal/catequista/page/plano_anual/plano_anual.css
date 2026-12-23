@@ -1845,16 +1845,28 @@ a.pa-btn-dupe, a.pa-btn-dupe:hover { text-decoration: none; }
   background: #6366f1; color: #fff; font-size: 0.95rem; font-weight: 700; line-height: 20px; text-align: center; cursor: pointer;
 }
 .pa-row-add:hover, .pa-card-add:hover { background: #4338ca; }
-/* lista: o + aparece no lugar do número (sobreposto, para a coluna não mexer) */
-.pa-list-num { position: relative; }
-.pa-row-add { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); opacity: 0; }
-.pa-list-table tr:hover .pa-row-add, .pa-row-add:focus-visible { opacity: 1; }
-.pa-list-table tr:hover .pa-list-n, .pa-list-num:focus-within .pa-list-n { visibility: hidden; }
-.pa-card-add { position: absolute; right: 8px; bottom: 7px; opacity: 0; }
+/* lista: o + fica em cima da linha entre duas actividades (não dentro de uma, para não parecer
+   uma sub-actividade); com o rato em cima, um traço mostra onde a nova vai entrar */
+.pa-list-table tbody tr { position: relative; }
+.pa-inserir {
+  position: absolute; left: 4px; right: 0; bottom: -10px; height: 20px; z-index: 3;
+  display: flex; align-items: center; opacity: 0; pointer-events: none;
+}
+.pa-list-table tr:hover .pa-inserir, .pa-inserir:focus-within { opacity: 1; }
+.pa-row-add { flex-shrink: 0; pointer-events: auto; }
+.pa-list-table tr:not(:hover) .pa-row-add { pointer-events: none; }
+.pa-inserir-linha { position: relative; flex: 1; height: 2px; background: #6366f1; opacity: 0; }
+.pa-inserir-linha i {
+  position: absolute; left: 10px; top: -8px; padding: 0 8px; border-radius: 999px; background: #6366f1; color: #fff;
+  font-size: 0.7rem; font-style: normal; font-weight: 600; line-height: 18px; white-space: nowrap;
+}
+.pa-row-add:hover + .pa-inserir-linha, .pa-row-add:focus-visible + .pa-inserir-linha { opacity: 1; }
+/* cartões: no intervalo a seguir ao cartão */
+.pa-card { overflow: visible; }
+.pa-card::before { border-radius: 9px 0 0 9px; }
+.pa-card:hover, .pa-card:focus-within { z-index: 2; }
+.pa-card-add { position: absolute; right: -15px; top: 50%; margin-top: -10px; opacity: 0; }
 .pa-card:hover .pa-card-add, .pa-card-add:focus-visible { opacity: 1; }
 /* ecrã táctil: não há "passar o rato"; usa-se o botão no fim do mês */
-@media (hover: none) {
-  .pa-row-add, .pa-card-add { display: none; }
-  .pa-list-table tr:hover .pa-list-n { visibility: visible; }
-}
-@media print { .pa-add-fim, .pa-row-add, .pa-card-add { display: none; } }
+@media (hover: none) { .pa-inserir, .pa-card-add { display: none; } }
+@media print { .pa-add-fim, .pa-inserir, .pa-card-add { display: none; } }

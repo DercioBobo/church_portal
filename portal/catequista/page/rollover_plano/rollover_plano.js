@@ -195,8 +195,10 @@ function createRolloverApp() {
                 :class="{ choque: l.data && choques.has(l.data), sel: seleccionadas.includes(l._k) }">
               <template v-if="!finalizada">
                 <td class="c-sel">
-                  <button type="button" class="rp-add-linha" @click="adicionar(g.chave, l.data)"
-                          :title="l.data ? 'Nova actividade a seguir (' + dia(l.data) + ', ' + curta(l.data) + ')' : 'Nova actividade sem data'">+</button>
+                  <div class="rp-inserir">
+                    <button type="button" class="rp-add-linha" @click="adicionar(g.chave, l.data)" title="Inserir nova actividade aqui">+</button>
+                    <span class="rp-inserir-linha"><i>Nova actividade aqui</i></span>
+                  </div>
                   <input type="checkbox" class="rp-sel" :checked="seleccionadas.includes(l._k)" @change="toggle(l)">
                 </td>
                 <td class="c-data">

@@ -262,16 +262,29 @@
 .rp-chip .ch-orc { color: #15803d; font-size: 0.62rem; }
 
 /* ── Adicionar ao lado de cada actividade e no fim do mês ────────────────── */
-.rp-table .c-sel { width: 60px; white-space: nowrap; }
-.rp-add-linha {
-  width: 20px; height: 20px; margin: 7px 4px 0 0; padding: 0; border: 0; border-radius: 50%; vertical-align: top;
-  background: var(--rp-accent); color: #fff; font-size: 0.95rem; font-weight: 700; line-height: 20px; cursor: pointer; opacity: 0;
+/* o + fica em cima da linha entre duas actividades (não dentro de uma); com o rato em cima, um
+   traço mostra onde a nova vai entrar. Na última do mês usa-se o botão do fim do mês. */
+.rp-table tbody tr { position: relative; }
+.rp-inserir {
+  position: absolute; left: 4px; right: 0; bottom: -10px; height: 20px; z-index: 3;
+  display: flex; align-items: center; opacity: 0; pointer-events: none;
 }
-.rp-table tr:hover .rp-add-linha, .rp-add-linha:focus-visible { opacity: 1; }
-.rp-add-linha:hover { filter: brightness(1.15); }
+.rp-table tr:hover .rp-inserir, .rp-inserir:focus-within { opacity: 1; }
+.rp-table tr:last-child .rp-inserir { display: none; }
+.rp-add-linha {
+  flex-shrink: 0; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 50%;
+  background: var(--rp-accent); color: #fff; font-size: 0.95rem; font-weight: 700; line-height: 20px; cursor: pointer;
+}
+.rp-table tr:hover .rp-add-linha { pointer-events: auto; }
+.rp-inserir-linha { position: relative; flex: 1; height: 2px; background: var(--rp-accent); opacity: 0; }
+.rp-inserir-linha i {
+  position: absolute; left: 10px; top: -8px; padding: 0 8px; border-radius: 999px; background: var(--rp-accent); color: #fff;
+  font-size: 0.7rem; font-style: normal; font-weight: 600; line-height: 18px; white-space: nowrap;
+}
+.rp-add-linha:hover + .rp-inserir-linha, .rp-add-linha:focus-visible + .rp-inserir-linha { opacity: 1; }
 .rp-add-fim {
   margin-top: 6px; padding: 5px 10px; border: 1px dashed transparent; border-radius: 6px; background: none;
   color: var(--rp-muted); font-size: 0.78rem; font-weight: 600; cursor: pointer;
 }
 .rp-add-fim:hover, .rp-add-fim:focus-visible { border-color: var(--rp-accent); color: var(--rp-accent); background: var(--rp-accent-soft); }
-@media (hover: none) { .rp-add-linha { opacity: 1; } }
+@media (hover: none) { .rp-inserir { display: none; } }

@@ -544,7 +544,7 @@ function createPlanoAnualApp() {
               <span v-if="act.notas_execucao" class="pa-notes-indicator" :title="act.notas_execucao" style="padding:1px 5px">📝</span>
             </div>
             <button type="button" class="pa-card-add" @click.stop="openQuickAddAfter(group.key, act)" data-no-print
-              :title="act.data ? 'Adicionar actividade a seguir (' + formatDate(act.data) + ')' : 'Adicionar actividade a seguir'">+</button>
+              title="Inserir nova actividade aqui">+</button>
           </div>
           </template>
           <button v-if="!(quickAdd.groupKey === group.key && quickAdd.pos === 'fim')" type="button" class="pa-add-fim" @click="openQuickAddEnd(group)" data-no-print>
@@ -656,15 +656,15 @@ function createPlanoAnualApp() {
                 <td class="pa-list-drag-handle" data-no-print @click.stop>
                   <svg v-if="act._is_retiro" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#9ca3af" stroke-width="2.5" title="Retiro — clique para abrir"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
                   <span v-else>⠿</span>
+                  <div class="pa-inserir">
+                    <button type="button" class="pa-row-add" @click.stop="openQuickAddAfter(group.key, act)" title="Inserir nova actividade aqui">+</button>
+                    <span class="pa-inserir-linha"><i>Nova actividade aqui</i></span>
+                  </div>
                 </td>
                 <td data-no-print @click.stop style="text-align:center;padding:0 8px">
                   <input v-if="!act._is_retiro" type="checkbox" class="pa-table-check" :checked="selected.has(act.name)" @change.stop="toggleSelect(act.name)">
                 </td>
-                <td class="pa-list-num">
-                  <span class="pa-list-n">{{ group.items.indexOf(act) + 1 }}</span>
-                  <button type="button" class="pa-row-add" @click.stop="openQuickAddAfter(group.key, act)" data-no-print
-                    :title="act.data ? 'Adicionar actividade a seguir (' + formatDate(act.data) + ')' : 'Adicionar actividade a seguir'">+</button>
-                </td>
+                <td class="pa-list-num">{{ group.items.indexOf(act) + 1 }}</td>
                 <td>
                   <span class="pa-list-act-name">{{ act.actividade }}</span><span v-if="act.organizador && act.organizador !== 'Paróquia'" class="pa-org-tag" :title="'Organizado por ' + act.organizador">{{ act.organizador }}</span><span v-if="act.a_confirmar" class="pa-conf-tag" title="Data a confirmar com o organizador">a confirmar</span><span v-if="act.so_este_ano" class="pa-extra-tag" title="Extraordinária: não se repete">só este ano</span>
                   <span v-if="isOverdue(act)" class="pa-list-overdue-tag">⚠ Vencida</span>

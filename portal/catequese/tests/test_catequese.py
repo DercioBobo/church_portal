@@ -255,6 +255,32 @@ class TestMovimentos(BaseCatequese):
         titulos = [e["titulo"] for e in get_historico_catecumeno(c.name)["eventos"]]
         self.assertIn("Readmitido", titulos)
 
+    def test_historico_por_ano(self):
+        from portal.catequese.catecumeno_historico_api import get_historico_catecumeno
+
+        c = catecumeno("_Teste Historico", baptismo=1, data_do_baptismo=f"{ANO}-08-30")
+        antiga, nova = turma(FASE_A, [c]), turma(FASE_B)
+        frappe.get_doc({"doctype": "Troca de Turma", "catecumeno": c.name, "turma_actual": antiga.name,
+                        "nova_turma": nova.name, "data_da_troca": f"{ANO}-03-26", "motivo": "Faltas"}).insert().submit()
+        ano("2090")
+        passada = turma(FASE_A, [c], ano_nome="2090", status="Inactivo")
+        frappe.db.set_value("Turma Catecumenos", {"parent": passada.name, "catecumeno": c.name},
+                            {"pre_avaliacao": "Permanece", "motivo_permanencia": "Muitas faltas"})
+        frappe.db.set_value("Catecumeno", c.name, {"turma": nova.name, "fase": FASE_B})
+        frappe.get_doc({"doctype": "Preparacao do Sacramento", "sacramento": "Eucaristia", "ano_lectivo": ANO,
+                        "candidatos_sacramento_table": [{"catecumeno": c.name, "situacao": "Não vai receber",
+                                                         "motivo_nao_recebe": "Faltas"}]}).insert()
+
+        h = get_historico_catecumeno(c.name)
+        self.assertEqual([a["ano"] for a in h["anos"]], [ANO, "2090"])
+        a, antes = h["anos"]
+        self.assertEqual(a["turmas"], [])   # a turma actual está no resumo, não no histórico
+        self.assertEqual([(t["turma"], t["pauta"], t["motivo"]) for t in antes["turmas"]],
+                         [(passada.name, "Permanece", "Muitas faltas")])
+        # mais recente primeiro; sem data no fim
+        self.assertEqual([e["tipo"] for e in a["eventos"]], ["sacramento", "troca", "nao_recebeu"])
+        self.assertEqual(a["eventos"][1]["detalhe"], f"{antiga.name} → {nova.name}")
+
     def test_readmitir_activo_e_recusado(self):
         from portal.catequese.catecumeno_reactivar import reactivar_catecumeno
 
