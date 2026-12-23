@@ -1692,6 +1692,36 @@ class TestLigacoesPartidas(BaseCatequese):
         self.assertEqual(frappe.db.get_value("Catecumeno", preso.name, ["turma", "status"]), (None, "Pendente"))
 
 
+class TestRenovacaoAnoAnterior(BaseCatequese):
+    def test_lembra_sem_misturar_com_este_ano(self):
+        from portal.catequese.page.renovacoes.renovacoes import get_dados, marcar_renovado
+        from portal.catequese.page.turmas.turmas import get_listas, get_turma
+
+        pagou, falta, desist, novo = (catecumeno(f"_Teste Renov Ant {n}") for n in ("Pagou", "Falta", "Desist", "Novo"))
+        velha = turma(FASE_A, [pagou, falta, desist], ano_nome=ano("2611"), status="Inactivo")
+        for c, valores in ((pagou, {"renovacao": "Sim"}), (desist, {"pre_avaliacao": "Desistente"})):
+            frappe.db.set_value("Turma Catecumenos", {"parent": velha.name, "catecumeno": c.name}, valores)
+        nova = turma(FASE_B, [pagou, falta, desist, novo], ano_nome=ano("2612"))
+
+        def lembrados():
+            return [r.catecumeno for r in get_dados("2612")["anterior"]]
+
+        d = get_dados("2612")
+        self.assertEqual((d["ano_anterior"], lembrados()), ("2611", [falta.name]))
+        self.assertEqual((d["anterior"][0].turma, d["anterior"][0].turma_antiga), (nova.name, velha.name))
+        # as contas deste ano não mudam: os quatro são esperados e ninguém renovou ainda
+        self.assertEqual((d["totais"]["esperados"], d["totais"]["renovados"]), (4, 0))
+        self.assertEqual([l["catecumeno"] for l in get_turma(nova.name)["linhas"] if l["renov_anterior"]], [falta.name])
+        folha = get_listas(frappe.as_json([nova.name]))["turmas"][0]
+        self.assertEqual([c["nome"] for c in folha["catecumenos"] if c["renov_anterior"]], [falta.name])
+
+        # ao regularizar grava-se no ano antigo, e sai da lista; a renovação deste ano continua por fazer
+        marcar_renovado([d["anterior"][0].linha], "Sim", valor=100, registar_receita=0)
+        self.assertEqual(lembrados(), [])
+        self.assertEqual(get_dados("2612")["totais"]["renovados"], 0)
+        self.assertIn(falta.name, {r.catecumeno for r in get_dados("2611")["renovados"]})
+
+
 class TestRenovacaoSemValor(BaseCatequese):
     def test_completar_renovacoes_antigas(self):
         from portal.catequese.page.renovacoes.renovacoes import completar, get_dados

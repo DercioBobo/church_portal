@@ -321,3 +321,10 @@
   .tu-num { height: 34px; font-size: 16px; }
   .tu-barra-massa .tu-select { flex: 1; }
 }
+
+/* Não renovou no ano anterior: lembrança discreta ao lado do nome */
+#tu-app .tu-renov-ant {
+  margin-left: 6px; padding: 0 7px; border-radius: 999px; border: 1px solid #d9c78f; color: #8a6d1f !important;
+  font-size: 0.7rem; font-weight: 500; white-space: nowrap; text-decoration: none;
+}
+[data-theme="dark"] #tu-app .tu-renov-ant { color: #d9c78f !important; border-color: #6b5a2a; }

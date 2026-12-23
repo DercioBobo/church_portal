@@ -8,6 +8,8 @@ O ano é o da turma (renovar em 2027 numa turma de 2026 conta para 2026).
 - Não renovam: as turmas da fase do Crisma (última fase: Fase com sacramento Crisma) e os
   catecúmenos Crismados — ficam fora da página, mesmo que alguém tenha marcado a renovação.
 - Entregue: Receitas com fonte "Renovação" ligadas à turma (botão "Recebido do catequista").
+- Do ano anterior: quem está numa turma deste ano e não renovou no anterior. É uma lista à parte, só
+  para lembrar: não entra em nenhum dos totais. Marcar renovado aí grava na turma (e no ano) antiga.
 - Recebido pela coordenação: renovações marcadas na página ("Marcar renovado"); a Receita é criada
   logo, sem turma, e não entra no "por entregar" do catequista.
 """
@@ -16,10 +18,34 @@ import frappe
 from frappe import _
 from frappe.utils import flt, today
 
-from portal.catequese.renovacao import RENOVADO, valor_padrao
+from portal.catequese.renovacao import RENOVADO, por_renovar_do_ano_anterior, valor_padrao
 from portal.catequese.utils import ano_actual
 
 FORA = ("Inactivo", "Inativo", "Transferido", "Crismado")
+
+
+def _do_ano_anterior(ano):
+    """(ano anterior, linhas): os que não renovaram, com a turma, os catequistas e o local de agora."""
+    anterior, em_falta = por_renovar_do_ano_anterior(ano)
+    if not em_falta:
+        return anterior, []
+    out, vistos = [], set()
+    for l in frappe.db.sql("""
+        SELECT tc.catecumeno, tc.estado, t.name AS turma, t.catequista, t.catequista_adj, t.dia, t.hora, t.local,
+               c.status, c.encarregado, c.contacto
+        FROM `tabTurma Catecumenos` tc
+        JOIN `tabTurma` t ON t.name = tc.parent AND t.ano_lectivo = %s
+        LEFT JOIN `tabCatecumeno` c ON c.name = tc.catecumeno
+        WHERE tc.parenttype = 'Turma' AND tc.parentfield = 'lista_catecumenos'
+        ORDER BY tc.catecumeno, t.status
+    """, ano, as_dict=True):
+        antiga = em_falta.get(l.catecumeno)
+        if not antiga or l.catecumeno in vistos or l.estado == "Inativo" or (l.status or "") in FORA:
+            continue
+        vistos.add(l.catecumeno)
+        l.update({"linha": antiga.linha, "turma_antiga": antiga.turma, "renovacao": antiga.renovacao or ""})
+        out.append(l)
+    return anterior, out
 
 
 @frappe.whitelist()
@@ -99,9 +125,12 @@ def get_dados(ano=None):
         t["por_entregar"] = max(0.0, t["valor"] - t["entregue"])
         lista.append(t)
 
+    ano_anterior, anterior = _do_ano_anterior(ano)
     soma = lambda k: sum(t[k] for t in lista)  # noqa: E731
     return {
         "ano": ano,
+        "ano_anterior": ano_anterior,
+        "anterior": anterior,
         "anos": frappe.get_all("Ano Lectivo", pluck="name", order_by="name desc"),
         "valor_padrao": valor_padrao(),
         "totais": {

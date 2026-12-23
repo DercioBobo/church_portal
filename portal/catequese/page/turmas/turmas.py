@@ -10,6 +10,7 @@ Tudo o que muda passa pelas mesmas regras do formulário e das outras páginas:
 - problemas da turma: as verificações e correcções da página Qualidade dos Dados.
 
 As contagens da pauta e das renovações seguem as regras das páginas Pauta e Renovações.
+Quem não renovou no ano anterior vem só assinalado (renov_anterior): não entra nas contagens.
 """
 
 import re
@@ -19,7 +20,7 @@ from frappe import _
 from frappe.utils import cint, formatdate, nowdate, strip_html
 
 from portal.catequese.queries import turma_activa_de
-from portal.catequese.renovacao import RENOVADO
+from portal.catequese.renovacao import RENOVADO, por_renovar_do_ano_anterior
 from portal.catequese.turma import adicionar_a_turma, mover_catecumenos_em_massa
 from portal.catequese.utils import (ano_actual, mapa_ordem_fases, motivos_sugeridos, ordem_fase, ordenar_fases,
                                     tamanhos_turma)
@@ -248,6 +249,7 @@ def _turma(doc):
         "Catecumeno", filters={"name": ["in", nomes or [""]]},
         fields=["name", "status", "turma", "baptismo", "eucaristia", "crisma"], limit_page_length=0)}
 
+    ano_anterior, nao_renovaram = por_renovar_do_ano_anterior(doc.ano_lectivo)
     editaveis_linha = _nomes(campos_linha())
     linhas = []
     for r in doc.lista_catecumenos:
@@ -260,6 +262,7 @@ def _turma(doc):
             "baptismo": c.get("baptismo"), "eucaristia": c.get("eucaristia"), "crisma": c.get("crisma"),
         })
         l["activa"] = _activa(l)
+        l["renov_anterior"] = r.catecumeno in nao_renovaram
         linhas.append(l)
     linhas.sort(key=lambda l: (l["catecumeno"] or "").lower())
 
@@ -277,11 +280,46 @@ def _turma(doc):
             "catequista_adj", "contacto", "contacto_adj", "observacoes", "modified"}},
         "fase": fase,
         "sem_pauta": sem_pauta,
+        "ano_anterior": ano_anterior,
         "apuramento": apuramento[0][0] if apuramento else None,
         "contagens": _contagens(linhas, sem_pauta),
         "linhas": linhas,
         "problemas": _problemas(doc.name).get(doc.name, []),
     }
+
+
+@frappe.whitelist()
+def get_listas(turmas):
+    """As listas de nomes para imprimir (uma folha por turma, pela ordem pedida), com catequistas e sala."""
+    _assert_coordenador()
+    pedidas = frappe.parse_json(turmas) or []
+    info = {t.name: t for t in frappe.get_list(
+        "Turma", filters={"name": ["in", pedidas or [""]]},
+        fields=["name", "fase", "ano_lectivo", "catequista", "catequista_adj", "dia", "hora", "local"], limit_page_length=0)}
+    if not info:
+        return {"ano_anterior": None, "turmas": []}
+    linhas = {}
+    for l in frappe.db.sql("""
+        SELECT tc.parent AS turma, tc.catecumeno, tc.estado, tc.idade, tc.encarregado, tc.contacto, c.status
+        FROM `tabTurma Catecumenos` tc LEFT JOIN `tabCatecumeno` c ON c.name = tc.catecumeno
+        WHERE tc.parenttype = 'Turma' AND tc.parentfield = 'lista_catecumenos' AND IFNULL(tc.catecumeno, '') != ''
+          AND tc.parent IN %s
+        ORDER BY tc.catecumeno
+    """, (tuple(info),), as_dict=True):
+        if _activa(l):
+            linhas.setdefault(l.turma, []).append(l)
+    anteriores = {a: por_renovar_do_ano_anterior(a) for a in {t.ano_lectivo for t in info.values()}}
+    out = []
+    for nome in pedidas:
+        t = info.get(nome)
+        if not t or not linhas.get(nome):
+            continue
+        ano_anterior, nao_renovaram = anteriores[t.ano_lectivo]
+        out.append(dict(t, ano_anterior=ano_anterior, catecumenos=[{
+            "nome": l.catecumeno, "idade": l.idade, "encarregado": l.encarregado or "", "contacto": l.contacto or "",
+            "renov_anterior": l.catecumeno in nao_renovaram,
+        } for l in linhas[nome]]))
+    return {"turmas": out}
 
 
 @frappe.whitelist()

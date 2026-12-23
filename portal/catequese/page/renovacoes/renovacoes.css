@@ -186,3 +186,7 @@
 /* Entregas do catequista (uma linha por Receita) */
 .rv-entregas { list-style: none; margin: 4px 0 0; padding: 0; font-size: 0.75rem; line-height: 1.5; }
 #rv-app .rv-entregas a { color: var(--rv-muted); }
+
+/* Renovação do ano anterior: lista à parte, só para lembrar */
+.rv-tab-ant { margin-left: auto; }
+.rv-nota { padding: 10px 14px; margin: 0; }

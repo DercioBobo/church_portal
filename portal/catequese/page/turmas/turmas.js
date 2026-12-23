@@ -54,6 +54,7 @@ function createTurmasApp() {
           <option v-for="a in lista.anos || []" :key="a" :value="a">{{ a }}</option>
         </select>
         <button class="tu-btn tu-btn-primario" @click="novaTurma()">＋ Nova turma</button>
+        <button class="tu-btn" @click="imprimirListas" :disabled="!turmasVis.length" title="Listas de nomes das turmas do filtro, com catequistas e sala">🖨 Listas</button>
         <button class="tu-btn" @click="recarregar" :disabled="aCarregar" title="Recarregar">↻</button>
       </div>
     </div>
@@ -276,7 +277,7 @@ function createTurmasApp() {
             </div>
             <div class="tu-cab-accoes">
               <button class="tu-btn" @click="editarTurma">✏️ Editar</button>
-              <button class="tu-btn" @click="imprimir">🖨 Imprimir</button>
+              <button class="tu-btn" @click="imprimirTurma">🖨 Imprimir</button>
               <button class="tu-btn" @click="formulario" title="Abrir o formulário nativo da Turma">↗ Formulário</button>
             </div>
           </div>
@@ -370,6 +371,8 @@ function createTurmasApp() {
                     {{ r.idade ? r.idade + ' anos' : '' }}{{ r.sexo ? ' · ' + (r.sexo === 'Masculino' ? 'M' : 'F') : '' }}
                     <span v-if="sacs(r)" :title="'Sacramentos: ' + sacs(r)"> · ✝ {{ sacs(r) }}</span>
                     <span v-if="r.transita_automatico" class="tu-marca aviso" title="Desceu de fase por não ter recebido o sacramento: transita automaticamente">auto</span>
+                    <a v-if="r.renov_anterior && col('renov_ant')" href="/app/renovacoes" class="tu-renov-ant"
+                       :title="'Não renovou em ' + t.ano_anterior + '. Só para lembrar: não conta na renovação deste ano. Regista-se em Renovações, separador «De ' + t.ano_anterior + '».'">renovação {{ t.ano_anterior }}</a>
                   </div>
                 </td>
                 <td v-if="col('encarregado')" data-rotulo="Encarregado">
@@ -1000,23 +1003,89 @@ function createTurmasApp() {
       }
 
       // ── Imprimir (lista simples da turma, uma página) ──
-      function imprimir() {
-        const v = T.value;
-        const e = cq.esc;
-        const linhas = activas.value.map((r, i) => `<tr><td>${i + 1}</td><td>${e(r.catecumeno)}</td><td>${r.idade || ''}</td>
-          <td>${e(r.encarregado || '')}</td><td>${e(r.contacto || '')}</td><td></td></tr>`).join('');
+      // Listas de nomes: uma folha por turma, com catequistas, horário e sala. A da turma aberta, ou as do filtro.
+      function imprimir(nomes, so) {
+        const anterior = (lista.value.anos || []).find((a) => a < ano.value) || __('o ano anterior');   // anos: do mais recente para o mais antigo
+        const dlg = new frappe.ui.Dialog({
+          title: so ? __('Imprimir a lista: {0}', [so]) : __('Imprimir as listas de {0} turma(s)', [nomes.length]),
+          fields: [
+            { fieldname: 'timbre', fieldtype: 'Check', label: __('Mostrar o papel timbrado'), default: 1 },
+            { fieldname: 'idade', fieldtype: 'Check', label: __('Mostrar a idade'), default: so ? 1 : 0 },
+            { fieldname: 'encarregado', fieldtype: 'Check', label: __('Mostrar encarregado e contacto'), default: so ? 1 : 0,
+              description: __('Não use em listas para afixar.') },
+            { fieldname: 'notas', fieldtype: 'Check', label: __('Coluna em branco para notas'), default: so ? 1 : 0 },
+            { fieldtype: 'Section Break' },
+            { fieldname: 'renov', fieldtype: 'Check', label: __('Assinalar quem não renovou em {0}', [anterior]), default: 0 },
+            { fieldname: 'texto', fieldtype: 'Small Text', label: __('Nota no fim da folha'), depends_on: 'renov',
+              default: __('Renovação de {0} por fazer: quando puder, fale com o catequista ou com a coordenação.', [anterior]) },
+          ],
+          primary_action_label: __('Imprimir'),
+          primary_action(v) { dlg.hide(); abrirListas(nomes, v); },
+        });
+        dlg.show();
+      }
+      const imprimirTurma = () => imprimir([T.value.name], T.value.name);
+      const imprimirListas = () => imprimir(turmasVis.value.map((x) => x.name));
+
+      async function abrirListas(nomes, o) {
+        // A janela abre já (ainda no clique), senão o navegador bloqueia-a
         const w = window.open('', '_blank');
-        if (!w) return frappe.msgprint(__('O browser bloqueou a janela de impressão.'));
-        w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${e(v.name)}</title>
-          <style>body{font-family:Arial,sans-serif;font-size:12px;margin:24px}h1{font-size:18px;margin:0 0 4px}
-          p{margin:0 0 12px;color:#444}table{width:100%;border-collapse:collapse}th,td{border:1px solid #999;padding:5px 6px;text-align:left}
-          th{background:#eee}td:first-child,th:first-child{width:28px;text-align:right}td:last-child{width:120px}</style></head><body>
-          <h1>${e(v.name)}</h1>
-          <p>${e([v.catequista, v.catequista_adj].filter(Boolean).join(' & '))} · ${e([v.dia, v.hora, v.local].filter(Boolean).join(' · '))}</p>
-          <table><thead><tr><th>Nº</th><th>Catecúmeno</th><th>Idade</th><th>Encarregado</th><th>Contacto</th><th>Notas</th></tr></thead>
-          <tbody>${linhas}</tbody></table>
-          <script>window.onload=function(){window.print()}<\/script></body></html>`);
+        if (!w) { frappe.msgprint(__('O browser bloqueou a janela de impressão.')); return; }
+        w.document.write('<p style="font-family:sans-serif;padding:20px">A preparar a impressão…</p>');
+        let dados, timbre;
+        try {
+          [dados, timbre] = await Promise.all([
+            frappe.xcall(API + 'get_listas', { turmas: nomes }),
+            o.timbre ? frappe.xcall('portal.catequese.page.pauta.pauta.get_timbre').catch(() => null) : null,
+          ]);
+        } catch (err) { w.close(); return; }
+        if (!dados.turmas.length) { w.close(); frappe.msgprint(__('Estas turmas não têm catecúmenos.')); return; }
+        w.document.open();
+        w.document.write(htmlListas(dados.turmas, o, timbre));
         w.document.close();
+      }
+
+      function htmlListas(turmas, o, timbre) {
+        const e = cq.esc;
+        const folhas = turmas.map((x) => {
+          const marca = (r) => (o.renov && r.renov_anterior ? ` <span class="renov">renovação ${e(x.ano_anterior)}</span>` : '');
+          const linhas = x.catecumenos.map((r, i) => `<tr><td class="n">${i + 1}</td><td>${e(r.nome)}${marca(r)}</td>
+            ${o.idade ? `<td class="c">${e(r.idade || '')}</td>` : ''}
+            ${o.encarregado ? `<td>${e(r.encarregado)}</td><td>${e(r.contacto)}</td>` : ''}${o.notas ? '<td class="notas"></td>' : ''}</tr>`).join('');
+          const nota = o.renov && o.texto && x.catecumenos.some((r) => r.renov_anterior);
+          const meta = (rotulo, v) => (v ? `<div><span>${rotulo}</span>${e(v)}</div>` : '');
+          return `<section>
+            ${timbre ? `<header>${timbre}</header>` : ''}
+            <h1>${e(x.name)}</h1>
+            <div class="meta">${meta(x.catequista_adj ? 'Catequistas' : 'Catequista', [x.catequista, x.catequista_adj].filter(Boolean).join(' e '))}
+              ${meta('Horário', [x.dia, x.hora].filter(Boolean).join(' · '))}${meta('Local', x.local)}</div>
+            <table><thead><tr><th class="n">Nº</th><th>Catecúmeno</th>${o.idade ? '<th class="c">Idade</th>' : ''}
+              ${o.encarregado ? '<th>Encarregado</th><th>Contacto</th>' : ''}${o.notas ? '<th class="notas">Notas</th>' : ''}</tr></thead>
+              <tbody>${linhas}</tbody></table>
+            ${nota ? `<p class="nota"><span class="renov">renovação ${e(x.ano_anterior)}</span> ${e(o.texto)}</p>` : ''}
+          </section>`;
+        }).join('');
+        return `<!doctype html><html><head><meta charset="utf-8"><base href="${e(location.origin)}/">
+          <title>${e(turmas.length === 1 ? turmas[0].name : 'Listas das turmas ' + ano.value)}</title>
+          <style>
+            @page { size: A4 portrait; margin: 12mm; }
+            * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+            body { font-family: "Segoe UI", Arial, sans-serif; font-size: 12.5px; color: #1d232b; margin: 0; }
+            section { break-after: page; } section:last-of-type { break-after: auto; }
+            header { margin-bottom: 5mm; } header img { max-width: 100%; height: auto; }
+            h1 { font-size: 20px; margin: 0; color: #1a3a5c; }
+            .meta { display: flex; flex-wrap: wrap; gap: 1mm 8mm; margin: 2mm 0 5mm; }
+            .meta span { display: block; font-size: 8.5px; letter-spacing: .1em; text-transform: uppercase; color: #8a919a; }
+            table { width: 100%; border-collapse: collapse; }
+            th { text-align: left; font-size: 9px; letter-spacing: .08em; text-transform: uppercase; color: #1a3a5c; border-bottom: 2px solid #1a3a5c; }
+            th, td { padding: 4.5px 6px; } td { border-bottom: 1px solid #e3e6ea; } tr { break-inside: avoid; }
+            .n { width: 30px; text-align: right; color: #8a919a; } .c { width: 50px; text-align: center; } .notas { width: 110px; }
+            .renov { font-size: .78em; color: #8a6d1f; border: 1px solid #d9c78f; border-radius: 99px; padding: 0 6px; white-space: nowrap; }
+            .nota { margin: 4mm 0 0; font-size: 11px; color: #555; }
+            @media screen { body { background: #ddd; padding: 20px 0; }
+              section { width: 210mm; margin: 0 auto 20px; padding: 12mm; background: #fff; box-shadow: 0 2px 12px rgba(0,0,0,.15); } }
+          </style></head><body>${folhas}
+          <script>window.onload = function () { window.print(); };<\/script></body></html>`;
       }
 
       // ── Ajudas ──
@@ -1036,6 +1105,7 @@ function createTurmasApp() {
         { id: 'estado', rotulo: __('Estado') },
         { id: 'pauta', rotulo: __('Pauta'), pauta: true },
         { id: 'renovacao', rotulo: __('Renovação'), pauta: true },
+        { id: 'renov_ant', rotulo: __('Renovação do ano anterior') },
         { id: 'faltas', rotulo: __('Faltas') },
         { id: 'ficha', rotulo: __('Ficha') },
       ];
@@ -1090,7 +1160,7 @@ function createTurmasApp() {
         PAUTA, RENOV, naoRenova, ESTADOS, fases, locais, turmasVis, grupos, somaCatecumenos, achados, curto,
         T, C, activas, historico, todasMarcadas, marcarTodas, idadeTipica,
         carregarLista, recarregar, abrir, fechar, seguirRota, mudar, mudarPauta, emMassa, editarLinha,
-        editarTurma, novaTurma, formulario, adicionar, moverMarcadas, sairMarcadas, corrigir, imprimir,
+        editarTurma, novaTurma, formulario, adicionar, moverMarcadas, sairMarcadas, corrigir, imprimirTurma, imprimirListas,
         tel, pct, motivo, sacs, dinheiro,
       };
     },

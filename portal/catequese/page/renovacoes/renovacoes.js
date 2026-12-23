@@ -82,12 +82,14 @@ function createRenovacoesApp() {
       <button class="rv-tab" :class="{ active: vista === 'por' }" @click="vista = 'por'">Ainda não renovaram <span class="aviso">{{ d.por_renovar.length }}</span></button>
       <button class="rv-tab" :class="{ active: vista === 'turmas' }" @click="vista = 'turmas'">Por turma <span>{{ d.turmas.length }}</span></button>
       <button class="rv-tab" :class="{ active: vista === 'ren' }" @click="vista = 'ren'">Renovados <span class="ok">{{ d.renovados.length }}</span></button>
+      <button v-if="(d.anterior || []).length || vista === 'ant'" class="rv-tab rv-tab-ant" :class="{ active: vista === 'ant' }" @click="vista = 'ant'"
+              title="À parte: não entra nos totais deste ano">De {{ d.ano_anterior }} <span>{{ d.anterior.length }}</span></button>
     </div>
 
     <div class="rv-filtros">
       <input class="rv-search" v-model="busca" placeholder="Procurar turma, catequista, catecúmeno, encarregado…">
       <select v-if="vista !== 'turmas'" class="rv-select" v-model="turma"><option value="">Todas as turmas</option>
-        <option v-for="x in d.turmas" :key="x.name" :value="x.name">{{ x.name }}</option></select>
+        <option v-for="n in turmasOpcoes" :key="n" :value="n">{{ n }}</option></select>
       <label v-if="vista === 'ren' && semValor.length" class="rv-check"><input type="checkbox" v-model="soSemValor"> só sem valor</label>
     </div>
 
@@ -145,6 +147,26 @@ function createRenovacoesApp() {
             <td data-l="Catequista" class="rv-small">{{ r.catequista || '—' }}</td>
             <td data-l="Encarregado"><div class="rv-small">{{ r.encarregado || '—' }}</div><span v-if="r.contacto" v-html="tel(r.contacto)"></span></td>
             <td class="rv-acc"><button class="rv-btn" title="A coordenação recebeu o dinheiro" @click="marcarRenovado([r])">✓ Renovado…</button></td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <!-- Do ano anterior: só para lembrar, fora dos totais -->
+    <section v-else-if="vista === 'ant'" class="rv-card">
+      <p class="rv-muted rv-nota">Estão connosco em {{ d.ano }} e a renovação de {{ d.ano_anterior }} ficou por fazer. É só para lembrar:
+        não conta nos totais de {{ d.ano }}. Ao marcar, fica registada em {{ d.ano_anterior }} e o nome sai daqui.</p>
+      <div v-if="!antVis.length" class="rv-vazio">Ninguém{{ busca || turma ? ' com este filtro' : '' }}.</div>
+      <table v-else class="rv-table">
+        <thead><tr><th>Catecúmeno</th><th>Turma de {{ d.ano }}</th><th>Catequista</th><th>Encarregado</th><th></th></tr></thead>
+        <tbody>
+          <tr v-for="r in antVis" :key="r.linha">
+            <td data-l="Catecúmeno"><a class="rv-nome" :href="'/app/catecumeno/' + encodeURIComponent(r.catecumeno)">{{ r.catecumeno }}</a>
+              <div class="rv-small rv-muted">em {{ d.ano_anterior }}: {{ r.turma_antiga }}</div></td>
+            <td data-l="Turma" class="rv-small">{{ r.turma }}<div class="rv-muted">{{ [r.dia, r.hora, r.local].filter(Boolean).join(' · ') }}</div></td>
+            <td data-l="Catequista" class="rv-small">{{ [r.catequista, r.catequista_adj].filter(Boolean).join(' & ') || '—' }}</td>
+            <td data-l="Encarregado"><div class="rv-small">{{ r.encarregado || '—' }}</div><span v-if="r.contacto" v-html="tel(r.contacto)"></span></td>
+            <td class="rv-acc"><button class="rv-btn" :title="'Regista na turma de ' + d.ano_anterior" @click="marcarRenovado([r])">✓ Renovado…</button></td>
           </tr>
         </tbody>
       </table>
@@ -239,6 +261,12 @@ function createRenovacoesApp() {
       const filtroLinha = (r) => (!turma.value || r.turma === turma.value) && tem([r.catecumeno, r.turma, r.catequista, r.encarregado]);
       const porVis = computed(() => (d.value.por_renovar || []).filter(filtroLinha));
       const renVis = computed(() => (d.value.renovados || []).filter((r) => filtroLinha(r) && (!soSemValor.value || r.sem_valor)));
+      const antVis = computed(() => (d.value.anterior || []).filter((r) => (!turma.value || r.turma === turma.value)
+        && tem([r.catecumeno, r.turma, r.turma_antiga, r.catequista, r.catequista_adj, r.encarregado])));
+      const turmasOpcoes = computed(() => (vista.value === 'ant'
+        ? [...new Set((d.value.anterior || []).map((r) => r.turma))].sort() : (d.value.turmas || []).map((x) => x.name)));
+      // ao entrar ou sair da lista do ano anterior o filtro de turma pode não existir na outra
+      Vue.watch(vista, () => { if (turma.value && !turmasOpcoes.value.includes(turma.value)) turma.value = ''; });
       const semValor = computed(() => (d.value.renovados || []).filter((r) => r.sem_valor));
 
       function completar(linhas) {
@@ -303,6 +331,10 @@ function createRenovacoesApp() {
         if (vista.value === 'turmas') {
           linhas = [['Turma', 'Fase', 'Catequista', 'Esperados', 'Renovados', 'Isentos', 'Recebido', 'Entregue', 'Por entregar']]
             .concat(turmasVis.value.map((x) => [x.name, x.fase, x.catequista, x.esperados, x.renovados, x.isentos, x.valor, x.entregue, x.por_entregar]));
+        } else if (vista.value === 'ant') {
+          linhas = [['Catecúmeno', `Turma ${d.value.ano}`, 'Catequista', 'Local', `Turma ${d.value.ano_anterior}`, 'Encarregado', 'Contacto']]
+            .concat(antVis.value.map((r) => [r.catecumeno, r.turma, [r.catequista, r.catequista_adj].filter(Boolean).join(' & '), r.local,
+              r.turma_antiga, r.encarregado, r.contacto]));
         } else {
           const lst = vista.value === 'por' ? porVis.value : renVis.value;
           linhas = [['Catecúmeno', 'Turma', 'Catequista', 'Renovação', 'Valor', 'Data', 'Encarregado', 'Contacto']]
@@ -321,7 +353,7 @@ function createRenovacoesApp() {
       const dia = (x) => (x ? frappe.datetime.str_to_user(String(x).split(' ')[0]) : '—');
       const tel = (n) => (window.cq ? window.cq.telefone(n) : frappe.utils.escape_html(n));
 
-      return { d, ano, loading, vista, busca, turma, soSemValor, semValor, completar, seleccionados, alternar, marcarRenovado, carregar, t, turmasVis, porVis, renVis, entregar, exportar, pct, moeda, dia, tel };
+      return { d, ano, loading, vista, busca, turma, soSemValor, semValor, completar, seleccionados, alternar, marcarRenovado, carregar, t, turmasVis, porVis, renVis, antVis, turmasOpcoes, entregar, exportar, pct, moeda, dia, tel };
     },
   });
 }
