@@ -16,10 +16,10 @@ import frappe
 from frappe import _
 from frappe.utils import getdate
 
-from portal.catequese.utils import PAROQUIA, ano_actual, classificar_organizador, definicao, e_externa
+from portal.catequese.utils import PAROQUIA, ano_actual, classificar_organizador, definicao, e_externa, parece_desistente
 
 LIMITE = 1000
-AREAS = ["Catecúmenos", "Sacramentos", "Turmas", "Catequistas", "Plano"]
+AREAS = ["Catecúmenos", "Pauta", "Sacramentos", "Turmas", "Catequistas", "Plano"]
 VIVOS = "c.status IN ('Activo', 'Pendente')"
 
 VERIFICACOES = {}
@@ -323,6 +323,48 @@ def _cat_pendente_antigo():
     limite = date.today() - timedelta(days=60)
     return _sql("SELECT c.name, c.fase, DATE(c.creation) AS criado_em, c.contacto FROM `tabCatecumeno` c "
                 "WHERE c.status = 'Pendente' AND DATE(c.creation) < %s ORDER BY c.creation", limite)
+
+
+# ═════════════════════════════════════════════════════════════════════════════
+# Pauta (ano actual)
+# ═════════════════════════════════════════════════════════════════════════════
+
+def _pauta(lista):
+    """Linhas da página Pauta ("avaliados" ou "por_avaliar") das turmas activas ainda por apurar.
+    `name` é a linha da turma (a correcção actua sobre ela)."""
+    from portal.catequese.page.pauta.pauta import dados
+    d = dados()
+    abertas = {t["name"] for t in d["turmas"] if t["status"] == "Activo" and not t["apuramento"]}
+    return [frappe._dict(l, name=l.linha) for l in d[lista] if l.turma in abertas]
+
+
+@verificacao("pauta_talvez_desistente", "Pauta", "Permanece, mas o motivo é de desistente",
+             "O catequista marcou Permanece, mas o motivo diz que nunca apareceu, desistiu, mudou de paróquia, etc. "
+             "A correcção marca Desistente com o mesmo motivo; ao apurar, ficam inactivos. "
+             "\"A confirmar\": pode ser só muitas faltas.",
+             "Turma Catecumenos", ["motivo_permanencia", "indicio", "turma", "catequista"],
+             {"accao": "passar_a_desistente", "rotulo": "Marcar Desistente (mesmo motivo)"},
+             link={"doctype": "Catecumeno", "campo": "catecumeno"}, nome="catecumeno")
+def _pauta_talvez_desistente():
+    out = []
+    for l in _pauta("avaliados"):
+        if l.pre_avaliacao != "Permanece" or l.estado == "Inativo" or l.status not in ("Activo", "Pendente"):
+            continue
+        indicio = parece_desistente(l.motivo_permanencia)
+        if indicio:
+            l.indicio = "Claro" if indicio == "certa" else "A confirmar"
+            out.append(l)
+    return sorted(out, key=lambda l: (l.indicio != "Claro", l.turma, l.catecumeno))
+
+
+@verificacao("pauta_sem_resultado", "Pauta", "Sem pauta",
+             "Ainda sem Transita, Permanece ou Desistente, em turmas activas do ano actual por apurar. "
+             "Não inclui a fase do Crisma, que não tem pauta. O motivo pode ser escrito depois, na página Turmas.",
+             "Turma Catecumenos", ["turma", "fase", "catequista"],
+             {"campo": "pre_avaliacao", "valores": ["Transita", "Permanece", "Desistente"], "por_linha": True},
+             link={"doctype": "Catecumeno", "campo": "catecumeno"}, nome="catecumeno")
+def _pauta_sem_resultado():
+    return sorted(_pauta("por_avaliar"), key=lambda l: (l.turma, l.catecumeno))
 
 
 # ═════════════════════════════════════════════════════════════════════════════
@@ -636,6 +678,25 @@ def _corrigir_nome_antigo(nomes, chave):
     return n
 
 
+def _gravar_pauta(nomes, chave, valores):
+    """Grava a pauta pelas regras da página Turmas. `valores`: função linha → {campo: valor}.
+    Só mexe em quem ainda está na verificação (o catequista pode ter mudado a pauta entretanto)."""
+    from portal.catequese.page.turmas.turmas import guardar_linhas
+    linhas = _linhas(chave)
+    por_turma = {}
+    for nome in nomes:
+        if nome in linhas:
+            por_turma.setdefault(linhas[nome].turma, {})[nome] = valores(linhas[nome])
+    for turma, alteracoes in por_turma.items():
+        guardar_linhas(turma, alteracoes)
+    return sum(len(a) for a in por_turma.values())
+
+
+def _passar_a_desistente(nomes, chave):
+    return _gravar_pauta(nomes, chave, lambda l: {"pre_avaliacao": "Desistente",
+                                                  "motivo_desistencia": l.motivo_permanencia})
+
+
 def _inativar_na_turma(nomes, chave):
     for nome in nomes:
         frappe.db.set_value("Turma Catecumenos", nome, "estado", "Inativo")
@@ -703,6 +764,7 @@ ACCOES = {
     "libertar_da_turma": _libertar_da_turma,
     "acrescentar_a_turma": _acrescentar_a_turma,
     "corrigir_nome_antigo": _corrigir_nome_antigo,
+    "passar_a_desistente": _passar_a_desistente,
     "marcar_anteriores": _marcar_anteriores,
     "marcar_crisma": _marcar_crisma,
     "baptismo_do_livro": _do_livro("Baptismo"),
@@ -760,6 +822,9 @@ def corrigir(chave, nomes, valor=None):
 
     if valor not in corr["valores"]:
         frappe.throw(_("Valor inválido: {0}").format(valor))
+
+    if corr["campo"] == "pre_avaliacao":
+        return _gravar_pauta(nomes, chave, lambda l: {"pre_avaliacao": valor})
 
     if meta["doctype"] == "Catequista":
         # Gravar o documento: fica no histórico (data de inactivação para o relatório)

@@ -10,6 +10,7 @@ e o Frappe desfaz tudo no fim.
 """
 
 import json
+from unittest.mock import patch
 
 import frappe
 from frappe.tests.utils import FrappeTestCase
@@ -1332,6 +1333,32 @@ class TestQualidadeDados(BaseCatequese):
         nomes = {r.name for r in get_registos("cat_turma_divergente")}
         self.assertNotIn(crismado.name, nomes)
         self.assertIn(colega.name, nomes)
+
+    def test_pauta_permanece_com_motivo_de_desistente(self):
+        from portal.catequese.page.qualidade_dados.qualidade_dados import corrigir, get_registos
+
+        cs = [catecumeno(f"_Teste QD Pauta {i}") for i in range(4)]
+        ano_da_pauta = ano("2604")
+        t = turma(FASE_A, cs, ano_nome=ano_da_pauta)
+        motivos = ("Nunca apareceu", "Falta de comparência", "Idade")
+        for r, m in zip(t.lista_catecumenos, motivos):
+            r.pre_avaliacao, r.motivo_permanencia = "Permanece", m
+        t.save()
+        nunca, falta, _idade, sem = [r.name for r in t.lista_catecumenos]
+
+        with patch("portal.catequese.page.pauta.pauta.ano_actual", return_value=ano_da_pauta):
+            linhas = {r.name: r.indicio for r in get_registos("pauta_talvez_desistente")}
+            self.assertEqual(linhas, {nunca: "Claro", falta: "A confirmar"})
+            self.assertEqual([r.name for r in get_registos("pauta_sem_resultado")], [sem])
+
+            self.assertEqual(corrigir("pauta_talvez_desistente", json.dumps([nunca])), 1)
+            self.assertEqual(corrigir("pauta_sem_resultado", json.dumps([sem, falta]), "Transita"), 1)   # só quem não tem
+            self.assertEqual(get_registos("pauta_sem_resultado"), [])
+
+        campos = ["pre_avaliacao", "motivo_permanencia", "motivo_desistencia"]
+        self.assertEqual(frappe.db.get_value("Turma Catecumenos", nunca, campos), ("Desistente", None, "Nunca apareceu"))
+        self.assertEqual(frappe.db.get_value("Turma Catecumenos", falta, "pre_avaliacao"), "Permanece")
+        self.assertEqual(frappe.db.get_value("Turma Catecumenos", sem, "pre_avaliacao"), "Transita")
 
     def test_sacramentos_fora_de_ordem(self):
         from portal.catequese.page.qualidade_dados.qualidade_dados import corrigir

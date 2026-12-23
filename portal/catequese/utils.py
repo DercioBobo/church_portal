@@ -48,6 +48,26 @@ def limpar_motivos(linha):
     return linha
 
 
+# Motivos de "Permanece" que parecem de quem desistiu, comparados sem acentos nem maiúsculas.
+# A página Apuramento usa estas mesmas expressões no browser: só sintaxe comum a Python e JavaScript.
+MOTIVO_DE_DESISTENTE = (
+    r"(nunca|jamais) (mais |ca |se |ca se )*(aparec|compar|veio|vem|vei|vinha|particip|frequent|assist|esteve)"
+    r"|nao (mais )?(apareceu|compareceu|veio)( mais)?$|desisti|abandon"
+    r"|deixou de (vir|aparecer|comparecer|frequentar|participar)"
+    r"|mudou(-se)? (de|da|para) (?!.*(turma|horario|fase|catequista))|nao quer (mais )?(continuar|vir)")
+# Duvidosos: podem ser só muitas faltas
+MOTIVO_TALVEZ_DESISTENTE = (
+    r"falta de (comparencia|presenca)|nao (tem )?(aparec|comparec|frequent|vem|veio|vindo)|ausen|desaparec")
+
+
+def parece_desistente(motivo):
+    """O motivo de permanência é o de quem desistiu? "certa", "talvez" ou ""."""
+    m = re.sub(r"\s+", " ", _sem_acentos(motivo)).strip(" .;,!")
+    if re.search(MOTIVO_DE_DESISTENTE, m):
+        return "certa"
+    return "talvez" if re.search(MOTIVO_TALVEZ_DESISTENTE, m) else ""
+
+
 def motivos_sugeridos(limite=12, minimo_usos=2):
     """Sugestões para o motivo da pauta, por pré-avaliação: {"Permanece": [...], "Desistente": [...]}.
     Primeiro a lista das Catequese Settings (pela ordem escrita), depois os motivos mais usados nas

@@ -183,9 +183,12 @@ function createApuramentoApp() {
               <option value="Transita">Transitam</option>
               <option value="Permanece">Permanecem</option>
               <option value="Desistente">Desistentes</option>
+              <option v-if="suspeitos.length || filtro === 'suspeitos'" value="suspeitos">Permanecem, mas talvez desistentes ({{ suspeitos.length }})</option>
               <option v-if="cont.desce" value="desce">Sem {{ f.regra.sacramento }} ({{ cont.desce }})</option>
             </select>
             <span class="ap-espaco"></span>
+            <button v-if="suspeitos.length" class="ap-btn" @click="passarADesistente"
+                    title="Marcados como Permanece, mas o motivo diz que não apareceram ou desistiram">⚠ {{ suspeitos.length }} talvez desistente(s): rever</button>
             <button v-if="semPautaComLinha.length" class="ap-btn" @click="faltamTransitam">Os {{ semPautaComLinha.length }} sem pauta → Transita</button>
           </div>
           <div class="ap-tabela-wrap">
@@ -196,7 +199,8 @@ function createApuramentoApp() {
                   <td data-rotulo="">
                     <a :href="'/app/catecumeno/' + encodeURIComponent(i.catecumeno)">{{ i.catecumeno }}</a>
                     <div class="ap-small ap-muted">{{ i.idade ? i.idade + ' anos' : '' }}{{ i.status === 'Pendente' ? ' · Pendente' : '' }}</div>
-                    <div v-if="motivo(i)" class="ap-small ap-muted">“{{ motivo(i) }}”</div>
+                    <div v-if="motivo(i)" class="ap-small ap-muted">“{{ motivo(i) }}”
+                      <span v-if="suspeita(i)" class="ap-marca aviso">⚠ desistente?</span></div>
                   </td>
                   <td data-rotulo="Turma" class="ap-small">{{ curto(i.turma_nome) }}</td>
                   <td data-rotulo="Pauta">
@@ -434,10 +438,24 @@ function createApuramentoApp() {
       const itensVis = computed(() => itensSel.value.filter((i) => {
         if (filtro.value === 'sem' && RESULTADOS.includes(i.resultado)) return false;
         if (RESULTADOS.includes(filtro.value) && i.resultado !== filtro.value) return false;
+        if (filtro.value === 'suspeitos' && !suspeita(i)) return false;
         if (filtro.value === 'desce' && !i.desce) return false;
         return cq.contem([i.catecumeno, i.nome_catecumeno, i.encarregado, i.contacto, i.turma_nome], busca.value);
       }));
       const semPautaComLinha = computed(() => itensSel.value.filter((i) => i.linha && !RESULTADOS.includes(i.resultado)));
+      // Permanece com motivo de quem desistiu: 'certa' (já escolhido no diálogo), 'talvez' ou ''.
+      // As expressões vêm de utils.py (as mesmas da Qualidade dos Dados).
+      const padroes = computed(() => {
+        const d = (f.value && f.value.motivo_desistente) || {};
+        return ['certa', 'talvez'].filter((k) => d[k]).map((k) => [k, new RegExp(d[k])]);
+      });
+      function suspeita(i) {
+        if (i.resultado !== 'Permanece' || !i.linha) return '';
+        const m = cq.norm(i.motivo_permanencia).replace(/\s+/g, ' ').replace(/[ .;,!]+$/, '');
+        const achado = padroes.value.find((x) => x[1].test(m));
+        return achado ? achado[0] : '';
+      }
+      const suspeitos = computed(() => itensSel.value.filter((i) => suspeita(i)));
       const motivo = (i) => (i.resultado === 'Permanece' ? i.motivo_permanencia : (i.resultado === 'Desistente' ? i.motivo_desistencia : ''));
       const curto = (n) => String(n || '').replace(new RegExp('^' + String(ano.value || '') + '\\s+'), '');
       const data = (x) => (x ? frappe.datetime.str_to_user(String(x).split(' ')[0]) : '');
@@ -483,6 +501,9 @@ function createApuramentoApp() {
         if (cont.value.Permanece && opcoes.value.destino_repetentes === 'Adicionar às Turmas Existentes'
             && !d.ano_seguinte.some((x) => x.fase === opcoes.value.fase_permanece)) {
           aviso(`Ainda não há turmas de ${esc(opcoes.value.fase_permanece)} em ${esc(d.seguinte)}: para quem permanece são criadas turmas novas.`);
+        }
+        if (suspeitos.value.length) {
+          aviso(`${suspeitos.value.length} marcados como Permanece com um motivo de quem não apareceu ou desistiu: reveja-os na pauta.`);
         }
         if (!v.some((x) => x.nivel === 'erro')) ok(`Pronto: ${itensSel.value.length} catecúmeno(s) de ${incluidas.value.length} turma(s).`);
         return v;
@@ -540,6 +561,38 @@ function createApuramentoApp() {
             });
         });
       }
+      // Permanece → Desistente, com o mesmo motivo, para os escolhidos no diálogo
+      function passarADesistente() {
+        const ls = suspeitos.value.slice().sort((a, b) => (suspeita(a) === 'certa' ? 0 : 1) - (suspeita(b) === 'certa' ? 0 : 1));
+        const dlg = new frappe.ui.Dialog({
+          title: __('Passar de Permanece a Desistente'),
+          fields: [{ fieldname: 'lista', fieldtype: 'HTML' }],
+          primary_action_label: __('Marcar como Desistente'),
+          primary_action() {
+            const escolhidos = dlg.$wrapper.find('.ap-susp input:checked').toArray().map((el) => ls[Number(el.value)]);
+            if (!escolhidos.length) { frappe.msgprint(__('Escolha pelo menos um catecúmeno.')); return; }
+            dlg.hide();
+            const porTurma = {};
+            escolhidos.forEach((i) => {
+              (porTurma[i.turma_nome] = porTurma[i.turma_nome] || {})[i.linha] = {
+                pre_avaliacao: 'Desistente', motivo_desistencia: i.motivo_permanencia };
+            });
+            const turmas = Object.keys(porTurma);
+            Promise.allSettled(turmas.map((t) => gravar(t, porTurma[t]))).then((rs) => {
+              const falhou = turmas.filter((t, n) => rs[n].status === 'rejected');
+              const feitos = escolhidos.filter((i) => !falhou.includes(i.turma_nome)).length;
+              if (feitos) frappe.show_alert({ message: __('{0} marcados como Desistente', [feitos]), indicator: 'green' });
+              if (falhou.length) frappe.show_alert({ message: __('Não foi gravado em: {0}', [esc(falhou.join(', '))]), indicator: 'red' }, 10);
+              carregarFase(true);
+            });
+          },
+        });
+        dlg.fields_dict.lista.$wrapper.html(
+          `<p class="text-muted">${__('O motivo passa para "motivo de desistência". Ao apurar, os desistentes ficam inactivos. Os casos duvidosos não vêm escolhidos.')}</p>`
+          + ls.map((i, n) => `<label class="ap-susp"><input type="checkbox" value="${n}" ${suspeita(i) === 'certa' ? 'checked' : ''}>
+              <span><b>${esc(i.catecumeno)}</b> <small class="text-muted">${esc(curto(i.turma_nome))}</small><br>“${esc(i.motivo_permanencia)}”</span></label>`).join(''));
+        dlg.show();
+      }
       function porNaLista(i) {
         frappe.call({ method: API_TURMAS + 'adicionar', args: { turma: i.turma_nome, catecumenos: [i.catecumeno] }, freeze: true })
           .then(() => carregarFase(true));
@@ -588,7 +641,7 @@ function createApuramentoApp() {
       return {
         RESULTADOS, resumo, ano, faseSel, f, incluidas, opcoes, busca, filtro, prev, feito,
         recarregar, mudarAno, abrirFase, fecharFase, seguirRota, estadoFase, pct,
-        itensSel, cont, pautaTurma, itensVis, semPautaComLinha, motivo, curto, data,
+        itensSel, cont, pautaTurma, itensVis, semPautaComLinha, suspeitos, suspeita, passarADesistente, motivo, curto, data,
         verificacoes, pronto, prevActual, mudarPauta, faltamTransitam, porNaLista,
         preVisualizar, origens, apurar, desfazer,
       };

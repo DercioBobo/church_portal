@@ -52,9 +52,10 @@ const QD_ROTULOS = {
   preparacao: 'Preparação', falta: 'Falta', catecumenos: 'Catecúmenos', maximo: 'Máximo',
   dia: 'Dia', hora: 'Hora', local: 'Local', catequista_inactivo: 'Catequista inactivo',
   data: 'Data', organizador: 'Organizador', organizador_sugerido: 'Organizador sugerido',
+  motivo_permanencia: 'Motivo', indicio: 'Indício', catequista: 'Catequista', pre_avaliacao: 'Pauta',
 };
 
-const QD_ICONE_AREA = { 'Catecúmenos': '👦', 'Sacramentos': '✝️', 'Turmas': '👥', 'Catequistas': '🙋', 'Plano': '🗓️' };
+const QD_ICONE_AREA = { 'Catecúmenos': '👦', 'Pauta': '📋', 'Sacramentos': '✝️', 'Turmas': '👥', 'Catequistas': '🙋', 'Plano': '🗓️' };
 
 function createQualidadeApp() {
   const { createApp, ref, computed, onMounted } = Vue;
@@ -113,7 +114,7 @@ function createQualidadeApp() {
             </button>
           </template>
           <template v-else>
-            <span class="qd-muted">Definir {{ actual.correccao.campo }} como:</span>
+            <span class="qd-muted">Definir {{ rotulo(actual.correccao.campo) }} como:</span>
             <button v-for="val in actual.correccao.valores" :key="val" class="qd-btn qd-btn-primary"
                     :disabled="!seleccionados.length || saving" @click="aplicar(val)">{{ val }}</button>
           </template>
